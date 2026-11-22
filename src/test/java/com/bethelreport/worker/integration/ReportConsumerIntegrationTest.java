@@ -66,8 +66,8 @@ class ReportConsumerIntegrationTest {
     jdbcClient
         .sql(
             """
-				INSERT INTO report_period (period_id, year, description, opening_date, closing_date, status)
-				VALUES (:id, :year, :desc, :open, :close, :status)""")
+            INSERT INTO report_period (period_id, year, description, opening_date, closing_date, status)
+            VALUES (:id, :year, :desc, :open, :close, :status)""")
         .param("id", periodId)
         .param("year", 2024)
         .param("desc", "Período 2024")
@@ -97,8 +97,8 @@ class ReportConsumerIntegrationTest {
     jdbcClient
         .sql(
             """
-				INSERT INTO form_field (field_id, section, label, key, type, financial, sort_order, form_id)
-				VALUES (:id, :section, :label, :key, :type, :financial, :sortOrder, :formId)""")
+            INSERT INTO form_field (field_id, section, label, key, type, financial, sort_order, form_id)
+            VALUES (:id, :section, :label, :key, :type, :financial, :sortOrder, :formId)""")
         .param("id", fieldId)
         .param("section", "Dados Gerais")
         .param("label", "Total de membros")
@@ -112,8 +112,8 @@ class ReportConsumerIntegrationTest {
     jdbcClient
         .sql(
             """
-				INSERT INTO report (report_id, status, bethel_id, period_id, form_id)
-				VALUES (:id, :status, :bethelId, :periodId, :formId)""")
+            INSERT INTO report (report_id, status, bethel_id, period_id, form_id)
+            VALUES (:id, :status, :bethelId, :periodId, :formId)""")
         .param("id", reportId)
         .param("status", "SUBMETIDO")
         .param("bethelId", bethelId)
@@ -133,8 +133,8 @@ class ReportConsumerIntegrationTest {
     jdbcClient
         .sql(
             """
-				INSERT INTO report_job (job_id, type, format, parameters, status, period_id, user_id, requested_at)
-				VALUES (:jobId, :type, :format, CAST(:params AS jsonb), :status, :periodId, :userId, :requestedAt)""")
+            INSERT INTO report_job (job_id, type, format, parameters, status, period_id, user_id, requested_at)
+            VALUES (:jobId, :type, :format, CAST(:params AS jsonb), :status, :periodId, :userId, :requestedAt)""")
         .param("jobId", jobId)
         .param("type", "BETHEL_REPORT")
         .param("format", "PDF")
