@@ -9,16 +9,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReportConsumer {
 
-	private final ReportGenerationService reportGenerationService;
+  private final ReportGenerationService reportGenerationService;
 
-	public ReportConsumer(ReportGenerationService reportGenerationService) {
-		this.reportGenerationService = reportGenerationService;
-	}
+  public ReportConsumer(ReportGenerationService reportGenerationService) {
+    this.reportGenerationService = reportGenerationService;
+  }
 
-	@RabbitListener(queues = "report.queue")
-	public void consume(ReportJobMessage message) {
-		log.info("Mensagem de geração de relatório recebida para job: {}", message.jobId());
-		reportGenerationService.process(message.jobId());
-		log.info("Processamento do job {} finalizado", message.jobId());
-	}
+  @RabbitListener(queues = "report.queue")
+  public void consume(ReportJobMessage message) {
+    log.info("Mensagem de geração de relatório recebida para job: {}", message.jobId());
+    reportGenerationService.process(message.jobId());
+    log.info("Processamento do job {} finalizado", message.jobId());
+  }
 }

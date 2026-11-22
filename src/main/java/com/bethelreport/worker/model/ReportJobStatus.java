@@ -1,5 +1,8 @@
 package com.bethelreport.worker.model;
 
 public enum ReportJobStatus {
-	PENDENTE, PROCESSANDO, CONCLUIDO, ERRO
+  PENDENTE,
+  PROCESSANDO,
+  CONCLUIDO,
+  ERRO
 }
