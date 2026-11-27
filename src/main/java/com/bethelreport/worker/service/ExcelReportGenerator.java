@@ -1,11 +1,10 @@
 package com.bethelreport.worker.service;
 
 import com.bethelreport.worker.dto.ReportData;
-import com.bethelreport.worker.dto.ReportData.ActivityInfo;
 import com.bethelreport.worker.dto.ReportData.BethelInfo;
+import com.bethelreport.worker.dto.ReportData.FinancialEntry;
 import com.bethelreport.worker.dto.ReportData.FormAnswer;
 import com.bethelreport.worker.dto.ReportData.MemberInfo;
-import com.bethelreport.worker.dto.ReportData.OfficerInfo;
 import com.bethelreport.worker.dto.ReportData.PeriodInfo;
 import java.io.ByteArrayOutputStream;
 import java.time.format.DateTimeFormatter;
@@ -37,8 +36,7 @@ public class ExcelReportGenerator {
       createInfoSheet(workbook, data, headerStyle);
       createFormAnswersSheet(workbook, data.answers(), headerStyle);
       createMembersSheet(workbook, data.members(), headerStyle);
-      createActivitiesSheet(workbook, data.activities(), headerStyle);
-      createOfficersSheet(workbook, data.officers(), headerStyle);
+      createFinancialSheet(workbook, data.financialEntries(), headerStyle);
 
       workbook.write(out);
       return out.toByteArray();
@@ -52,14 +50,14 @@ public class ExcelReportGenerator {
     BethelInfo bethel = data.bethel();
 
     int rowNum = 0;
-    createRow(sheet, rowNum++, headerStyle, "Bethel Nº " + bethel.number() + " - " + bethel.name());
+    createRow(sheet, rowNum++, headerStyle,
+        "Bethel Nº " + bethel.number() + " - " + bethel.name());
     createRow(sheet, rowNum++, null, "Cidade: " + bethel.city());
-    createRow(sheet, rowNum++, null, "Estado: " + bethel.state());
     rowNum++;
     PeriodInfo period = data.period();
-    createRow(sheet, rowNum++, headerStyle, "Período: " + period.description());
-    createRow(sheet, rowNum++, null, "Abertura: " + DATE_FMT.format(period.openingDate()));
-    createRow(sheet, rowNum, null, "Fechamento: " + DATE_FMT.format(period.closingDate()));
+    createRow(sheet, rowNum++, headerStyle, "Período");
+    createRow(sheet, rowNum++, null, "Início: " + DATE_FMT.format(period.periodStart()));
+    createRow(sheet, rowNum, null, "Fim: " + DATE_FMT.format(period.periodEnd()));
 
     sheet.autoSizeColumn(0);
   }
@@ -98,42 +96,14 @@ public class ExcelReportGenerator {
     Row header = sheet.createRow(rowNum++);
     createCell(header, 0, "Nome", headerStyle);
     createCell(header, 1, "Nascimento", headerStyle);
-    createCell(header, 2, "Iniciação", headerStyle);
-    createCell(header, 3, "Status", headerStyle);
+    createCell(header, 2, "Situação", headerStyle);
 
     for (MemberInfo member : members) {
       Row row = sheet.createRow(rowNum++);
       createCell(row, 0, member.name(), null);
-      createCell(
-          row, 1, member.birthDate() != null ? DATE_FMT.format(member.birthDate()) : "", null);
-      createCell(
-          row,
-          2,
-          member.initiationDate() != null ? DATE_FMT.format(member.initiationDate()) : "",
-          null);
-      createCell(row, 3, member.status(), null);
-    }
-
-    for (int i = 0; i < 4; i++) {
-      sheet.autoSizeColumn(i);
-    }
-  }
-
-  private void createActivitiesSheet(
-      XSSFWorkbook workbook, List<ActivityInfo> activities, CellStyle headerStyle) {
-    Sheet sheet = workbook.createSheet("Atividades");
-    int rowNum = 0;
-
-    Row header = sheet.createRow(rowNum++);
-    createCell(header, 0, "Data", headerStyle);
-    createCell(header, 1, "Título", headerStyle);
-    createCell(header, 2, "Descrição", headerStyle);
-
-    for (ActivityInfo activity : activities) {
-      Row row = sheet.createRow(rowNum++);
-      createCell(row, 0, DATE_FMT.format(activity.activityDate()), null);
-      createCell(row, 1, activity.title(), null);
-      createCell(row, 2, activity.description() != null ? activity.description() : "", null);
+      createCell(row, 1,
+          member.birthday() != null ? DATE_FMT.format(member.birthday()) : "", null);
+      createCell(row, 2, member.active() ? "Ativo" : "Inativo", null);
     }
 
     for (int i = 0; i < 3; i++) {
@@ -141,24 +111,23 @@ public class ExcelReportGenerator {
     }
   }
 
-  private void createOfficersSheet(
-      XSSFWorkbook workbook, List<OfficerInfo> officers, CellStyle headerStyle) {
-    Sheet sheet = workbook.createSheet("Oficiais");
+  private void createFinancialSheet(
+      XSSFWorkbook workbook, List<FinancialEntry> entries, CellStyle headerStyle) {
+    Sheet sheet = workbook.createSheet("Movimentações Financeiras");
     int rowNum = 0;
 
     Row header = sheet.createRow(rowNum++);
-    createCell(header, 0, "Nome", headerStyle);
-    createCell(header, 1, "Cargo", headerStyle);
-    createCell(header, 2, "Início", headerStyle);
-    createCell(header, 3, "Fim", headerStyle);
+    createCell(header, 0, "Data", headerStyle);
+    createCell(header, 1, "Tipo", headerStyle);
+    createCell(header, 2, "Valor", headerStyle);
+    createCell(header, 3, "Descrição", headerStyle);
 
-    for (OfficerInfo officer : officers) {
+    for (FinancialEntry entry : entries) {
       Row row = sheet.createRow(rowNum++);
-      createCell(row, 0, officer.memberName(), null);
-      createCell(row, 1, officer.position(), null);
-      createCell(
-          row, 2, officer.startDate() != null ? DATE_FMT.format(officer.startDate()) : "", null);
-      createCell(row, 3, officer.endDate() != null ? DATE_FMT.format(officer.endDate()) : "", null);
+      createCell(row, 0, DATE_FMT.format(entry.transactionDate()), null);
+      createCell(row, 1, entry.type(), null);
+      createCell(row, 2, entry.amount().toString(), null);
+      createCell(row, 3, entry.description(), null);
     }
 
     for (int i = 0; i < 4; i++) {

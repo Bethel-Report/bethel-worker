@@ -1,11 +1,10 @@
 package com.bethelreport.worker.service;
 
 import com.bethelreport.worker.dto.ReportData;
-import com.bethelreport.worker.dto.ReportData.ActivityInfo;
 import com.bethelreport.worker.dto.ReportData.BethelInfo;
+import com.bethelreport.worker.dto.ReportData.FinancialEntry;
 import com.bethelreport.worker.dto.ReportData.FormAnswer;
 import com.bethelreport.worker.dto.ReportData.MemberInfo;
-import com.bethelreport.worker.dto.ReportData.OfficerInfo;
 import com.bethelreport.worker.dto.ReportData.PeriodInfo;
 import com.lowagie.text.Chunk;
 import com.lowagie.text.Document;
@@ -55,8 +54,7 @@ public class PdfReportGenerator {
       addPeriodSection(document, data.period());
       addFormAnswers(document, data.answers());
       addMembersTable(document, data.members());
-      addActivitiesTable(document, data.activities());
-      addOfficersTable(document, data.officers());
+      addFinancialTable(document, data.financialEntries());
 
       document.close();
       return out.toByteArray();
@@ -67,25 +65,25 @@ public class PdfReportGenerator {
 
   private void addTitle(Document document, ReportData data) throws DocumentException {
     BethelInfo bethel = data.bethel();
-    Paragraph title =
-        new Paragraph("Relatório - Bethel Nº " + bethel.number() + " " + bethel.name(), TITLE_FONT);
+    Paragraph title = new Paragraph(
+        "Relatório - Bethel Nº " + bethel.number() + " " + bethel.name(), TITLE_FONT);
     title.setAlignment(Element.ALIGN_CENTER);
     title.setSpacingAfter(10);
     document.add(title);
 
-    Paragraph location = new Paragraph(bethel.city() + " - " + bethel.state(), NORMAL_FONT);
+    Paragraph location = new Paragraph(bethel.city(), NORMAL_FONT);
     location.setAlignment(Element.ALIGN_CENTER);
     location.setSpacingAfter(20);
     document.add(location);
   }
 
   private void addPeriodSection(Document document, PeriodInfo period) throws DocumentException {
-    Paragraph header = new Paragraph("Período: " + period.description(), HEADER_FONT);
+    Paragraph header = new Paragraph("Período", HEADER_FONT);
     header.setSpacingAfter(5);
     document.add(header);
 
     String dates =
-        DATE_FMT.format(period.openingDate()) + " a " + DATE_FMT.format(period.closingDate());
+        DATE_FMT.format(period.periodStart()) + " a " + DATE_FMT.format(period.periodEnd());
     Paragraph datesParagraph = new Paragraph(dates, NORMAL_FONT);
     datesParagraph.setSpacingAfter(15);
     document.add(datesParagraph);
@@ -134,76 +132,41 @@ public class PdfReportGenerator {
     header.setSpacingAfter(10);
     document.add(header);
 
-    PdfPTable table = new PdfPTable(4);
+    PdfPTable table = new PdfPTable(3);
     table.setWidthPercentage(100);
-    table.setWidths(new float[] {35, 20, 25, 20});
-    addTableHeader(table, "Nome", "Nascimento", "Iniciação", "Status");
+    table.setWidths(new float[] {40, 30, 30});
+    addTableHeader(table, "Nome", "Nascimento", "Situação");
 
     for (MemberInfo member : members) {
       table.addCell(new Phrase(member.name(), NORMAL_FONT));
-      table.addCell(
-          new Phrase(
-              member.birthDate() != null ? DATE_FMT.format(member.birthDate()) : "", NORMAL_FONT));
-      table.addCell(
-          new Phrase(
-              member.initiationDate() != null ? DATE_FMT.format(member.initiationDate()) : "",
-              NORMAL_FONT));
-      table.addCell(new Phrase(member.status(), NORMAL_FONT));
+      table.addCell(new Phrase(
+          member.birthday() != null ? DATE_FMT.format(member.birthday()) : "", NORMAL_FONT));
+      table.addCell(new Phrase(member.active() ? "Ativo" : "Inativo", NORMAL_FONT));
     }
     document.add(table);
     document.add(Chunk.NEWLINE);
   }
 
-  private void addActivitiesTable(Document document, List<ActivityInfo> activities)
+  private void addFinancialTable(Document document, List<FinancialEntry> entries)
       throws DocumentException {
-    if (activities.isEmpty()) {
+    if (entries.isEmpty()) {
       return;
     }
 
-    Paragraph header = new Paragraph("Atividades", HEADER_FONT);
-    header.setSpacingAfter(10);
-    document.add(header);
-
-    PdfPTable table = new PdfPTable(3);
-    table.setWidthPercentage(100);
-    table.setWidths(new float[] {20, 40, 40});
-    addTableHeader(table, "Data", "Título", "Descrição");
-
-    for (ActivityInfo activity : activities) {
-      table.addCell(new Phrase(DATE_FMT.format(activity.activityDate()), NORMAL_FONT));
-      table.addCell(new Phrase(activity.title(), NORMAL_FONT));
-      table.addCell(
-          new Phrase(activity.description() != null ? activity.description() : "", NORMAL_FONT));
-    }
-    document.add(table);
-    document.add(Chunk.NEWLINE);
-  }
-
-  private void addOfficersTable(Document document, List<OfficerInfo> officers)
-      throws DocumentException {
-    if (officers.isEmpty()) {
-      return;
-    }
-
-    Paragraph header = new Paragraph("Oficiais", HEADER_FONT);
+    Paragraph header = new Paragraph("Movimentações Financeiras", HEADER_FONT);
     header.setSpacingAfter(10);
     document.add(header);
 
     PdfPTable table = new PdfPTable(4);
     table.setWidthPercentage(100);
-    table.setWidths(new float[] {30, 30, 20, 20});
-    addTableHeader(table, "Nome", "Cargo", "Início", "Fim");
+    table.setWidths(new float[] {15, 15, 30, 40});
+    addTableHeader(table, "Data", "Tipo", "Valor", "Descrição");
 
-    for (OfficerInfo officer : officers) {
-      table.addCell(new Phrase(officer.memberName(), NORMAL_FONT));
-      table.addCell(new Phrase(officer.position(), NORMAL_FONT));
-      table.addCell(
-          new Phrase(
-              officer.startDate() != null ? DATE_FMT.format(officer.startDate()) : "",
-              NORMAL_FONT));
-      table.addCell(
-          new Phrase(
-              officer.endDate() != null ? DATE_FMT.format(officer.endDate()) : "", NORMAL_FONT));
+    for (FinancialEntry entry : entries) {
+      table.addCell(new Phrase(DATE_FMT.format(entry.transactionDate()), NORMAL_FONT));
+      table.addCell(new Phrase(entry.type(), NORMAL_FONT));
+      table.addCell(new Phrase(entry.amount().toString(), NORMAL_FONT));
+      table.addCell(new Phrase(entry.description(), NORMAL_FONT));
     }
     document.add(table);
   }
