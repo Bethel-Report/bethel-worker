@@ -13,7 +13,8 @@ public class GenerationResultPublisher {
   private final String exchange;
   private final String routingKey;
 
-  public GenerationResultPublisher(RabbitTemplate rabbitTemplate,
+  public GenerationResultPublisher(
+      RabbitTemplate rabbitTemplate,
       @Value("${app.messaging.report.result.exchange}") String exchange,
       @Value("${app.messaging.report.result.routing-key}") String routingKey) {
     this.rabbitTemplate = rabbitTemplate;
@@ -22,8 +23,8 @@ public class GenerationResultPublisher {
   }
 
   public void publish(GenerationResultMessage message) {
-    log.info("Publicando resultado da geração {}: {}", message.generationRequestId(),
-        message.status());
+    log.info(
+        "Publicando resultado da geração {}: {}", message.generationRequestId(), message.status());
     rabbitTemplate.convertAndSend(exchange, routingKey, message);
   }
 }

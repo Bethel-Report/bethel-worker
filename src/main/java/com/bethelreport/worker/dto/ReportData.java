@@ -17,9 +17,13 @@ public record ReportData(
 
   public record MemberInfo(Long memberId, String name, LocalDate birthday, boolean active) {}
 
-  public record FinancialEntry(Long transactionId, String type, BigDecimal amount,
-      LocalDate transactionDate, String description) {}
+  public record FinancialEntry(
+      Long transactionId,
+      String type,
+      BigDecimal amount,
+      LocalDate transactionDate,
+      String description) {}
 
-  public record FormAnswer(String section, String label, String value, String fieldType,
-      boolean financial) {}
+  public record FormAnswer(
+      String section, String label, String value, String fieldType, boolean financial) {}
 }

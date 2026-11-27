@@ -17,8 +17,11 @@ public class ReportConsumer {
 
   @RabbitListener(queues = "${app.messaging.report.queue}")
   public void consume(GenerationJobMessage message) {
-    log.info("Mensagem de geração de relatório recebida: id={}, tipo={}, formato={}",
-        message.generationRequestId(), message.type(), message.format());
+    log.info(
+        "Mensagem de geração de relatório recebida: id={}, tipo={}, formato={}",
+        message.generationRequestId(),
+        message.type(),
+        message.format());
     reportGenerationService.process(message);
     log.info("Processamento da solicitação {} finalizado", message.generationRequestId());
   }

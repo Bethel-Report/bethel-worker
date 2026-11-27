@@ -65,8 +65,8 @@ public class PdfReportGenerator {
 
   private void addTitle(Document document, ReportData data) throws DocumentException {
     BethelInfo bethel = data.bethel();
-    Paragraph title = new Paragraph(
-        "Relatório - Bethel Nº " + bethel.number() + " " + bethel.name(), TITLE_FONT);
+    Paragraph title =
+        new Paragraph("Relatório - Bethel Nº " + bethel.number() + " " + bethel.name(), TITLE_FONT);
     title.setAlignment(Element.ALIGN_CENTER);
     title.setSpacingAfter(10);
     document.add(title);
@@ -139,8 +139,9 @@ public class PdfReportGenerator {
 
     for (MemberInfo member : members) {
       table.addCell(new Phrase(member.name(), NORMAL_FONT));
-      table.addCell(new Phrase(
-          member.birthday() != null ? DATE_FMT.format(member.birthday()) : "", NORMAL_FONT));
+      table.addCell(
+          new Phrase(
+              member.birthday() != null ? DATE_FMT.format(member.birthday()) : "", NORMAL_FONT));
       table.addCell(new Phrase(member.active() ? "Ativo" : "Inativo", NORMAL_FONT));
     }
     document.add(table);

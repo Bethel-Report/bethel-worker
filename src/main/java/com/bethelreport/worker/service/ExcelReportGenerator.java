@@ -50,8 +50,7 @@ public class ExcelReportGenerator {
     BethelInfo bethel = data.bethel();
 
     int rowNum = 0;
-    createRow(sheet, rowNum++, headerStyle,
-        "Bethel Nº " + bethel.number() + " - " + bethel.name());
+    createRow(sheet, rowNum++, headerStyle, "Bethel Nº " + bethel.number() + " - " + bethel.name());
     createRow(sheet, rowNum++, null, "Cidade: " + bethel.city());
     rowNum++;
     PeriodInfo period = data.period();
@@ -101,8 +100,7 @@ public class ExcelReportGenerator {
     for (MemberInfo member : members) {
       Row row = sheet.createRow(rowNum++);
       createCell(row, 0, member.name(), null);
-      createCell(row, 1,
-          member.birthday() != null ? DATE_FMT.format(member.birthday()) : "", null);
+      createCell(row, 1, member.birthday() != null ? DATE_FMT.format(member.birthday()) : "", null);
       createCell(row, 2, member.active() ? "Ativo" : "Inativo", null);
     }
 

@@ -25,8 +25,8 @@ public class ReportDataService {
   }
 
   public ReportData consolidate(Long bethelId, LocalDate periodStart, LocalDate periodEnd) {
-    log.info("Consolidando dados para bethel {} no período {} a {}", bethelId, periodStart,
-        periodEnd);
+    log.info(
+        "Consolidando dados para bethel {} no período {} a {}", bethelId, periodStart, periodEnd);
 
     BethelInfo bethel = fetchBethelInfo(bethelId);
     PeriodInfo period = new PeriodInfo(periodStart, periodEnd);
@@ -39,7 +39,8 @@ public class ReportDataService {
 
   private BethelInfo fetchBethelInfo(Long bethelId) {
     return jdbcClient
-        .sql("""
+        .sql(
+            """
             SELECT id AS bethelId, number, name, city
             FROM bethels WHERE id = :bethelId""")
         .param(PARAM_BETHEL_ID, bethelId)
@@ -49,7 +50,8 @@ public class ReportDataService {
 
   private List<MemberInfo> fetchMembers(Long bethelId) {
     return jdbcClient
-        .sql("""
+        .sql(
+            """
             SELECT DISTINCT u.id AS memberId, u.name, u.birthday, u.active
             FROM users u
             JOIN permissions p ON p.user_id = u.id
@@ -60,10 +62,11 @@ public class ReportDataService {
         .list();
   }
 
-  private List<FinancialEntry> fetchFinancialEntries(Long bethelId, LocalDate periodStart,
-      LocalDate periodEnd) {
+  private List<FinancialEntry> fetchFinancialEntries(
+      Long bethelId, LocalDate periodStart, LocalDate periodEnd) {
     return jdbcClient
-        .sql("""
+        .sql(
+            """
             SELECT id AS transactionId, type, amount, transaction_date AS transactionDate,
                    description
             FROM financial_transactions
@@ -79,7 +82,8 @@ public class ReportDataService {
 
   private List<FormAnswer> fetchFormAnswers(Long bethelId) {
     return jdbcClient
-        .sql("""
+        .sql(
+            """
             SELECT ff.section, ff.label, ra.value,
                    ff.type AS fieldType, ff.financial
             FROM reports r
