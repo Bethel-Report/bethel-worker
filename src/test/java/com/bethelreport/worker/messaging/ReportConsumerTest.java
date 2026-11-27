@@ -22,8 +22,9 @@ class ReportConsumerTest {
 
   @Test
   void shouldProcessGenerationJobSuccessfully() {
-    GenerationJobMessage message = new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF",
-        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30));
+    GenerationJobMessage message =
+        new GenerationJobMessage(
+            1L, 10L, "FINANCEIRO", "PDF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30));
 
     reportConsumer.consume(message);
 
@@ -32,10 +33,12 @@ class ReportConsumerTest {
 
   @Test
   void shouldPropagateExceptionOnFailure() {
-    GenerationJobMessage message = new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF",
-        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30));
+    GenerationJobMessage message =
+        new GenerationJobMessage(
+            1L, 10L, "FINANCEIRO", "PDF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30));
     doThrow(new IllegalArgumentException("Erro de processamento"))
-        .when(reportGenerationService).process(any());
+        .when(reportGenerationService)
+        .process(any());
 
     assertThatThrownBy(() -> reportConsumer.consume(message))
         .isInstanceOf(IllegalArgumentException.class);

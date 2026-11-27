@@ -32,10 +32,13 @@ class PdfReportGeneratorTest {
 
   @Test
   void shouldGeneratePdfWithEmptyLists() {
-    ReportData data = new ReportData(
-        new BethelInfo(1L, 1, "Bethel", "Cidade"),
-        new PeriodInfo(LocalDate.now(), LocalDate.now()),
-        List.of(), List.of(), List.of());
+    ReportData data =
+        new ReportData(
+            new BethelInfo(1L, 1, "Bethel", "Cidade"),
+            new PeriodInfo(LocalDate.now(), LocalDate.now()),
+            List.of(),
+            List.of(),
+            List.of());
 
     byte[] result = generator.generate(data);
 
@@ -51,7 +54,12 @@ class PdfReportGeneratorTest {
             new FormAnswer("Seção 1", "Campo 1", "Valor 1", "TEXT", false),
             new FormAnswer("Seção 1", "Campo 2", "100", "NUMBER", true)),
         List.of(new MemberInfo(1L, "Maria", LocalDate.of(2000, 1, 1), true)),
-        List.of(new FinancialEntry(1L, "RECEITA", new BigDecimal("1500.00"),
-            LocalDate.of(2026, 3, 15), "Contribuição mensal")));
+        List.of(
+            new FinancialEntry(
+                1L,
+                "RECEITA",
+                new BigDecimal("1500.00"),
+                LocalDate.of(2026, 3, 15),
+                "Contribuição mensal")));
   }
 }

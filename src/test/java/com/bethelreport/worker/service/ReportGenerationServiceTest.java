@@ -39,53 +39,59 @@ class ReportGenerationServiceTest {
 
   @BeforeEach
   void setUp() {
-    reportData = new ReportData(
-        new BethelInfo(10L, 1, "Bethel Teste", "São Paulo"),
-        new PeriodInfo(PERIOD_START, PERIOD_END),
-        List.of(), List.of(), List.of());
+    reportData =
+        new ReportData(
+            new BethelInfo(10L, 1, "Bethel Teste", "São Paulo"),
+            new PeriodInfo(PERIOD_START, PERIOD_END),
+            List.of(),
+            List.of(),
+            List.of());
   }
 
   @Test
   void shouldProcessPdfReportSuccessfully() {
-    GenerationJobMessage message = new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF",
-        PERIOD_START, PERIOD_END);
+    GenerationJobMessage message =
+        new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END);
     when(reportDataService.consolidate(10L, PERIOD_START, PERIOD_END)).thenReturn(reportData);
     when(pdfReportGenerator.generate(reportData)).thenReturn(new byte[] {1, 2, 3});
 
     reportGenerationService.process(message);
 
-    verify(storageService).upload(eq("reports/1/relatorio.pdf"), any(byte[].class),
-        eq("application/pdf"));
-    verify(resultPublisher).publish(
-        new GenerationResultMessage(1L, "COMPLETED", "reports/1/relatorio.pdf", null));
+    verify(storageService)
+        .upload(eq("reports/1/relatorio.pdf"), any(byte[].class), eq("application/pdf"));
+    verify(resultPublisher)
+        .publish(new GenerationResultMessage(1L, "COMPLETED", "reports/1/relatorio.pdf", null));
   }
 
   @Test
   void shouldProcessExcelReportSuccessfully() {
-    GenerationJobMessage message = new GenerationJobMessage(1L, 10L, "FINANCEIRO", "XLSX",
-        PERIOD_START, PERIOD_END);
+    GenerationJobMessage message =
+        new GenerationJobMessage(1L, 10L, "FINANCEIRO", "XLSX", PERIOD_START, PERIOD_END);
     when(reportDataService.consolidate(10L, PERIOD_START, PERIOD_END)).thenReturn(reportData);
     when(excelReportGenerator.generate(reportData)).thenReturn(new byte[] {1, 2, 3});
 
     reportGenerationService.process(message);
 
-    verify(storageService).upload(eq("reports/1/relatorio.xlsx"), any(byte[].class),
-        eq("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
-    verify(resultPublisher).publish(
-        new GenerationResultMessage(1L, "COMPLETED", "reports/1/relatorio.xlsx", null));
+    verify(storageService)
+        .upload(
+            eq("reports/1/relatorio.xlsx"),
+            any(byte[].class),
+            eq("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+    verify(resultPublisher)
+        .publish(new GenerationResultMessage(1L, "COMPLETED", "reports/1/relatorio.xlsx", null));
   }
 
   @Test
   void shouldPublishErrorOnFailure() {
-    GenerationJobMessage message = new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF",
-        PERIOD_START, PERIOD_END);
+    GenerationJobMessage message =
+        new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END);
     when(reportDataService.consolidate(any(), any(), any()))
         .thenThrow(new RuntimeException("Erro de consulta"));
 
     reportGenerationService.process(message);
 
     verify(storageService, never()).upload(anyString(), any(byte[].class), anyString());
-    verify(resultPublisher).publish(
-        new GenerationResultMessage(1L, "FAILED", null, "Erro de consulta"));
+    verify(resultPublisher)
+        .publish(new GenerationResultMessage(1L, "FAILED", null, "Erro de consulta"));
   }
 }

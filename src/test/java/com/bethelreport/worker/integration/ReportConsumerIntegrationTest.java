@@ -42,7 +42,8 @@ class ReportConsumerIntegrationTest {
   @BeforeEach
   void setUp() {
     jdbcClient
-        .sql("""
+        .sql(
+            """
             INSERT INTO bethels (number, name, city, address, email, sponsoring_lodge)
             VALUES (:num, :name, :city, :address, :email, :lodge)""")
         .param("num", 1)
@@ -53,13 +54,11 @@ class ReportConsumerIntegrationTest {
         .param("lodge", "Loja Teste")
         .update();
 
-    bethelId = jdbcClient
-        .sql("SELECT id FROM bethels WHERE number = 1")
-        .query(Long.class)
-        .single();
+    bethelId = jdbcClient.sql("SELECT id FROM bethels WHERE number = 1").query(Long.class).single();
 
     jdbcClient
-        .sql("""
+        .sql(
+            """
             INSERT INTO users (email, name, birthday, city, address)
             VALUES (:email, :name, :birthday, :city, :address)""")
         .param("email", "teste@example.com")
@@ -69,13 +68,15 @@ class ReportConsumerIntegrationTest {
         .param("address", "Rua Teste")
         .update();
 
-    Long userId = jdbcClient
-        .sql("SELECT id FROM users WHERE email = 'teste@example.com'")
-        .query(Long.class)
-        .single();
+    Long userId =
+        jdbcClient
+            .sql("SELECT id FROM users WHERE email = 'teste@example.com'")
+            .query(Long.class)
+            .single();
 
     jdbcClient
-        .sql("""
+        .sql(
+            """
             INSERT INTO permissions (user_id, role, bethel_id)
             VALUES (:userId, :role, :bethelId)""")
         .param("userId", userId)
@@ -84,7 +85,8 @@ class ReportConsumerIntegrationTest {
         .update();
 
     jdbcClient
-        .sql("""
+        .sql(
+            """
             INSERT INTO forms (name, reference_year, status, created_at)
             VALUES (:name, :year, :status, CURRENT_TIMESTAMP)""")
         .param("name", "Formulário Padrão")
@@ -92,13 +94,15 @@ class ReportConsumerIntegrationTest {
         .param("status", "PUBLISHED")
         .update();
 
-    Long formId = jdbcClient
-        .sql("SELECT id FROM forms WHERE name = 'Formulário Padrão'")
-        .query(Long.class)
-        .single();
+    Long formId =
+        jdbcClient
+            .sql("SELECT id FROM forms WHERE name = 'Formulário Padrão'")
+            .query(Long.class)
+            .single();
 
     jdbcClient
-        .sql("""
+        .sql(
+            """
             INSERT INTO form_fields (form_id, label, type, display_order, section, financial)
             VALUES (:formId, :label, :type, :order, :section, :financial)""")
         .param("formId", formId)
@@ -109,13 +113,15 @@ class ReportConsumerIntegrationTest {
         .param("financial", false)
         .update();
 
-    Long fieldId = jdbcClient
-        .sql("SELECT id FROM form_fields WHERE label = 'Total de membros'")
-        .query(Long.class)
-        .single();
+    Long fieldId =
+        jdbcClient
+            .sql("SELECT id FROM form_fields WHERE label = 'Total de membros'")
+            .query(Long.class)
+            .single();
 
     jdbcClient
-        .sql("""
+        .sql(
+            """
             INSERT INTO reports (bethel_id, form_id, status, created_at)
             VALUES (:bethelId, :formId, :status, CURRENT_TIMESTAMP)""")
         .param("bethelId", bethelId)
@@ -123,14 +129,16 @@ class ReportConsumerIntegrationTest {
         .param("status", "SUBMITTED")
         .update();
 
-    Long reportId = jdbcClient
-        .sql("SELECT id FROM reports WHERE bethel_id = :bethelId")
-        .param("bethelId", bethelId)
-        .query(Long.class)
-        .single();
+    Long reportId =
+        jdbcClient
+            .sql("SELECT id FROM reports WHERE bethel_id = :bethelId")
+            .param("bethelId", bethelId)
+            .query(Long.class)
+            .single();
 
     jdbcClient
-        .sql("""
+        .sql(
+            """
             INSERT INTO report_answers (report_id, field_id, value)
             VALUES (:reportId, :fieldId, :value)""")
         .param("reportId", reportId)
@@ -141,17 +149,24 @@ class ReportConsumerIntegrationTest {
 
   @Test
   void shouldConsumeAndProcessReportJob() {
-    GenerationJobMessage message = new GenerationJobMessage(
-        1L, bethelId, "FINANCEIRO", "PDF",
-        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
+    GenerationJobMessage message =
+        new GenerationJobMessage(
+            1L,
+            bethelId,
+            "FINANCEIRO",
+            "PDF",
+            LocalDate.of(2026, 1, 1),
+            LocalDate.of(2026, 12, 31));
 
     rabbitTemplate.convertAndSend("report.exchange", "report.generate", message);
 
-    await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
-        verify(storageService).upload(anyString(), any(byte[].class), anyString()));
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .untilAsserted(
+            () -> verify(storageService).upload(anyString(), any(byte[].class), anyString()));
 
-    GenerationResultMessage result = (GenerationResultMessage) rabbitTemplate.receiveAndConvert(
-        "report.result.queue", 5000);
+    GenerationResultMessage result =
+        (GenerationResultMessage) rabbitTemplate.receiveAndConvert("report.result.queue", 5000);
     assertThat(result).isNotNull();
     assertThat(result.generationRequestId()).isEqualTo(1L);
     assertThat(result.status()).isEqualTo("COMPLETED");
@@ -161,21 +176,31 @@ class ReportConsumerIntegrationTest {
   @Test
   void shouldPublishErrorOnProcessingFailure() {
     doThrow(new IllegalStateException("MinIO error"))
-        .when(storageService).upload(anyString(), any(byte[].class), anyString());
+        .when(storageService)
+        .upload(anyString(), any(byte[].class), anyString());
 
-    GenerationJobMessage message = new GenerationJobMessage(
-        2L, bethelId, "FINANCEIRO", "PDF",
-        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
+    GenerationJobMessage message =
+        new GenerationJobMessage(
+            2L,
+            bethelId,
+            "FINANCEIRO",
+            "PDF",
+            LocalDate.of(2026, 1, 1),
+            LocalDate.of(2026, 12, 31));
 
     rabbitTemplate.convertAndSend("report.exchange", "report.generate", message);
 
-    await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
-      GenerationResultMessage result = (GenerationResultMessage) rabbitTemplate.receiveAndConvert(
-          "report.result.queue", 5000);
-      assertThat(result).isNotNull();
-      assertThat(result.generationRequestId()).isEqualTo(2L);
-      assertThat(result.status()).isEqualTo("FAILED");
-      assertThat(result.failureReason()).isNotNull();
-    });
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .untilAsserted(
+            () -> {
+              GenerationResultMessage result =
+                  (GenerationResultMessage)
+                      rabbitTemplate.receiveAndConvert("report.result.queue", 5000);
+              assertThat(result).isNotNull();
+              assertThat(result.generationRequestId()).isEqualTo(2L);
+              assertThat(result.status()).isEqualTo("FAILED");
+              assertThat(result.failureReason()).isNotNull();
+            });
   }
 }
