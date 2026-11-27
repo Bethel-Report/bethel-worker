@@ -91,4 +91,16 @@ public class TestcontainersConfiguration {
   Binding reportDlqBinding(Queue reportDlq, DirectExchange dlxExchange) {
     return BindingBuilder.bind(reportDlq).to(dlxExchange).with("report.generate");
   }
+
+  // Report result queue topology
+
+  @Bean
+  Queue reportResultQueue() {
+    return QueueBuilder.durable("report.result.queue").build();
+  }
+
+  @Bean
+  Binding reportResultBinding(Queue reportResultQueue, DirectExchange reportExchange) {
+    return BindingBuilder.bind(reportResultQueue).to(reportExchange).with("report.result");
+  }
 }

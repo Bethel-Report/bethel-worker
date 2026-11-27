@@ -3,16 +3,15 @@ package com.bethelreport.worker.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bethelreport.worker.dto.ReportData;
-import com.bethelreport.worker.dto.ReportData.ActivityInfo;
 import com.bethelreport.worker.dto.ReportData.BethelInfo;
+import com.bethelreport.worker.dto.ReportData.FinancialEntry;
 import com.bethelreport.worker.dto.ReportData.FormAnswer;
 import com.bethelreport.worker.dto.ReportData.MemberInfo;
-import com.bethelreport.worker.dto.ReportData.OfficerInfo;
 import com.bethelreport.worker.dto.ReportData.PeriodInfo;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
@@ -33,14 +32,10 @@ class PdfReportGeneratorTest {
 
   @Test
   void shouldGeneratePdfWithEmptyLists() {
-    ReportData data =
-        new ReportData(
-            new BethelInfo(UUID.randomUUID(), 1, "Bethel", "Cidade", "UF"),
-            new PeriodInfo(UUID.randomUUID(), 2024, "Período", LocalDate.now(), LocalDate.now()),
-            List.of(),
-            List.of(),
-            List.of(),
-            List.of());
+    ReportData data = new ReportData(
+        new BethelInfo(1L, 1, "Bethel", "Cidade"),
+        new PeriodInfo(LocalDate.now(), LocalDate.now()),
+        List.of(), List.of(), List.of());
 
     byte[] result = generator.generate(data);
 
@@ -50,32 +45,13 @@ class PdfReportGeneratorTest {
 
   private ReportData createTestData() {
     return new ReportData(
-        new BethelInfo(UUID.randomUUID(), 1, "Bethel Teste", "São Paulo", "SP"),
-        new PeriodInfo(
-            UUID.randomUUID(),
-            2024,
-            "Período 2024",
-            LocalDate.of(2024, 1, 1),
-            LocalDate.of(2024, 12, 31)),
+        new BethelInfo(1L, 1, "Bethel Teste", "São Paulo"),
+        new PeriodInfo(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)),
         List.of(
             new FormAnswer("Seção 1", "Campo 1", "Valor 1", "TEXT", false),
             new FormAnswer("Seção 1", "Campo 2", "100", "NUMBER", true)),
-        List.of(
-            new MemberInfo(
-                UUID.randomUUID(),
-                "Maria",
-                LocalDate.of(2000, 1, 1),
-                LocalDate.of(2020, 6, 15),
-                "ATIVA")),
-        List.of(
-            new ActivityInfo(
-                UUID.randomUUID(), "Reunião", "Reunião mensal", LocalDate.of(2024, 3, 15))),
-        List.of(
-            new OfficerInfo(
-                UUID.randomUUID(),
-                "Ana",
-                "Honored Queen",
-                LocalDate.of(2024, 1, 1),
-                LocalDate.of(2024, 12, 31))));
+        List.of(new MemberInfo(1L, "Maria", LocalDate.of(2000, 1, 1), true)),
+        List.of(new FinancialEntry(1L, "RECEITA", new BigDecimal("1500.00"),
+            LocalDate.of(2026, 3, 15), "Contribuição mensal")));
   }
 }

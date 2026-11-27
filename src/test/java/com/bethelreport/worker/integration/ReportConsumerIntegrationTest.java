@@ -8,16 +8,11 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
 import com.bethelreport.worker.TestcontainersConfiguration;
-import com.bethelreport.worker.messaging.ReportJobMessage;
-import com.bethelreport.worker.model.ReportJob;
-import com.bethelreport.worker.model.ReportJobStatus;
-import com.bethelreport.worker.repository.ReportJobRepository;
+import com.bethelreport.worker.messaging.GenerationJobMessage;
+import com.bethelreport.worker.messaging.GenerationResultMessage;
 import com.bethelreport.worker.service.StorageService;
-import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -40,149 +35,147 @@ class ReportConsumerIntegrationTest {
 
   @Autowired private RabbitTemplate rabbitTemplate;
 
-  @Autowired private ReportJobRepository reportJobRepository;
-
   @Autowired private JdbcClient jdbcClient;
 
-  private UUID jobId;
+  private Long bethelId;
 
   @BeforeEach
   void setUp() {
-    UUID bethelId = UUID.randomUUID();
-    UUID periodId = UUID.randomUUID();
-    UUID userId = UUID.randomUUID();
-    jobId = UUID.randomUUID();
-
     jdbcClient
-        .sql(
-            "INSERT INTO bethel (bethel_id, number, name, city, state) VALUES (:id, :num, :name, :city, :state)")
-        .param("id", bethelId)
+        .sql("""
+            INSERT INTO bethels (number, name, city, address, email, sponsoring_lodge)
+            VALUES (:num, :name, :city, :address, :email, :lodge)""")
         .param("num", 1)
         .param("name", "Bethel Teste")
         .param("city", "São Paulo")
-        .param("state", "SP")
+        .param("address", "Rua Teste")
+        .param("email", "bethel@test.com")
+        .param("lodge", "Loja Teste")
         .update();
 
-    jdbcClient
-        .sql(
-            """
-            INSERT INTO report_period (period_id, year, description, opening_date, closing_date, status)
-            VALUES (:id, :year, :desc, :open, :close, :status)""")
-        .param("id", periodId)
-        .param("year", 2024)
-        .param("desc", "Período 2024")
-        .param("open", LocalDate.of(2024, 1, 1))
-        .param("close", LocalDate.of(2024, 12, 31))
-        .param("status", "ABERTO")
-        .update();
+    bethelId = jdbcClient
+        .sql("SELECT id FROM bethels WHERE number = 1")
+        .query(Long.class)
+        .single();
 
     jdbcClient
-        .sql("INSERT INTO app_user (user_id, name, email) VALUES (:id, :name, :email)")
-        .param("id", userId)
-        .param("name", "Usuário Teste")
+        .sql("""
+            INSERT INTO users (email, name, birthday, city, address)
+            VALUES (:email, :name, :birthday, :city, :address)""")
         .param("email", "teste@example.com")
+        .param("name", "Usuário Teste")
+        .param("birthday", LocalDate.of(2000, 1, 1))
+        .param("city", "São Paulo")
+        .param("address", "Rua Teste")
         .update();
 
-    UUID formId = UUID.randomUUID();
-    UUID fieldId = UUID.randomUUID();
-    UUID reportId = UUID.randomUUID();
+    Long userId = jdbcClient
+        .sql("SELECT id FROM users WHERE email = 'teste@example.com'")
+        .query(Long.class)
+        .single();
 
     jdbcClient
-        .sql("INSERT INTO form (form_id, title, description) VALUES (:id, :title, :desc)")
-        .param("id", formId)
-        .param("title", "Formulário Padrão")
-        .param("desc", "Formulário de teste")
-        .update();
-
-    jdbcClient
-        .sql(
-            """
-            INSERT INTO form_field (field_id, section, label, key, type, financial, sort_order, form_id)
-            VALUES (:id, :section, :label, :key, :type, :financial, :sortOrder, :formId)""")
-        .param("id", fieldId)
-        .param("section", "Dados Gerais")
-        .param("label", "Total de membros")
-        .param("key", "total_membros")
-        .param("type", "NUMBER")
-        .param("financial", false)
-        .param("sortOrder", 1)
-        .param("formId", formId)
-        .update();
-
-    jdbcClient
-        .sql(
-            """
-            INSERT INTO report (report_id, status, bethel_id, period_id, form_id)
-            VALUES (:id, :status, :bethelId, :periodId, :formId)""")
-        .param("id", reportId)
-        .param("status", "SUBMETIDO")
+        .sql("""
+            INSERT INTO permissions (user_id, role, bethel_id)
+            VALUES (:userId, :role, :bethelId)""")
+        .param("userId", userId)
+        .param("role", "MEMBRO_ATIVO")
         .param("bethelId", bethelId)
-        .param("periodId", periodId)
-        .param("formId", formId)
         .update();
 
     jdbcClient
-        .sql(
-            "INSERT INTO report_answer (report_id, field_id, value) VALUES (:reportId, :fieldId, :value)")
+        .sql("""
+            INSERT INTO forms (name, reference_year, status, created_at)
+            VALUES (:name, :year, :status, CURRENT_TIMESTAMP)""")
+        .param("name", "Formulário Padrão")
+        .param("year", 2026)
+        .param("status", "PUBLISHED")
+        .update();
+
+    Long formId = jdbcClient
+        .sql("SELECT id FROM forms WHERE name = 'Formulário Padrão'")
+        .query(Long.class)
+        .single();
+
+    jdbcClient
+        .sql("""
+            INSERT INTO form_fields (form_id, label, type, display_order, section, financial)
+            VALUES (:formId, :label, :type, :order, :section, :financial)""")
+        .param("formId", formId)
+        .param("label", "Total de membros")
+        .param("type", "NUMBER")
+        .param("order", 1)
+        .param("section", "Dados Gerais")
+        .param("financial", false)
+        .update();
+
+    Long fieldId = jdbcClient
+        .sql("SELECT id FROM form_fields WHERE label = 'Total de membros'")
+        .query(Long.class)
+        .single();
+
+    jdbcClient
+        .sql("""
+            INSERT INTO reports (bethel_id, form_id, status, created_at)
+            VALUES (:bethelId, :formId, :status, CURRENT_TIMESTAMP)""")
+        .param("bethelId", bethelId)
+        .param("formId", formId)
+        .param("status", "SUBMITTED")
+        .update();
+
+    Long reportId = jdbcClient
+        .sql("SELECT id FROM reports WHERE bethel_id = :bethelId")
+        .param("bethelId", bethelId)
+        .query(Long.class)
+        .single();
+
+    jdbcClient
+        .sql("""
+            INSERT INTO report_answers (report_id, field_id, value)
+            VALUES (:reportId, :fieldId, :value)""")
         .param("reportId", reportId)
         .param("fieldId", fieldId)
         .param("value", "42")
-        .update();
-
-    String params = "{\"bethelId\": \"" + bethelId + "\"}";
-    jdbcClient
-        .sql(
-            """
-            INSERT INTO report_job (job_id, type, format, parameters, status, period_id, user_id, requested_at)
-            VALUES (:jobId, :type, :format, CAST(:params AS jsonb), :status, :periodId, :userId, :requestedAt)""")
-        .param("jobId", jobId)
-        .param("type", "BETHEL_REPORT")
-        .param("format", "PDF")
-        .param("params", params)
-        .param("status", "PENDENTE")
-        .param("periodId", periodId)
-        .param("userId", userId)
-        .param("requestedAt", Timestamp.from(Instant.now()))
         .update();
   }
 
   @Test
   void shouldConsumeAndProcessReportJob() {
-    rabbitTemplate.convertAndSend(
-        "report.exchange", "report.generate", new ReportJobMessage(jobId));
+    GenerationJobMessage message = new GenerationJobMessage(
+        1L, bethelId, "FINANCEIRO", "PDF",
+        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
 
-    await()
-        .atMost(Duration.ofSeconds(30))
-        .untilAsserted(
-            () -> {
-              ReportJob job = reportJobRepository.findById(jobId).orElseThrow();
-              assertThat(job.getStatus()).isEqualTo(ReportJobStatus.CONCLUIDO);
-            });
+    rabbitTemplate.convertAndSend("report.exchange", "report.generate", message);
 
-    ReportJob job = reportJobRepository.findById(jobId).orElseThrow();
-    assertThat(job.getFileKey()).isNotNull();
-    assertThat(job.getCompletedAt()).isNotNull();
-    verify(storageService).upload(anyString(), any(byte[].class), anyString());
+    await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+        verify(storageService).upload(anyString(), any(byte[].class), anyString()));
+
+    GenerationResultMessage result = (GenerationResultMessage) rabbitTemplate.receiveAndConvert(
+        "report.result.queue", 5000);
+    assertThat(result).isNotNull();
+    assertThat(result.generationRequestId()).isEqualTo(1L);
+    assertThat(result.status()).isEqualTo("COMPLETED");
+    assertThat(result.storageKey()).contains("reports/1/relatorio.pdf");
   }
 
   @Test
-  void shouldSetErrorStatusOnProcessingFailure() {
+  void shouldPublishErrorOnProcessingFailure() {
     doThrow(new IllegalStateException("MinIO error"))
-        .when(storageService)
-        .upload(anyString(), any(byte[].class), anyString());
+        .when(storageService).upload(anyString(), any(byte[].class), anyString());
 
-    rabbitTemplate.convertAndSend(
-        "report.exchange", "report.generate", new ReportJobMessage(jobId));
+    GenerationJobMessage message = new GenerationJobMessage(
+        2L, bethelId, "FINANCEIRO", "PDF",
+        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
 
-    await()
-        .atMost(Duration.ofSeconds(30))
-        .untilAsserted(
-            () -> {
-              ReportJob job = reportJobRepository.findById(jobId).orElseThrow();
-              assertThat(job.getStatus()).isEqualTo(ReportJobStatus.ERRO);
-            });
+    rabbitTemplate.convertAndSend("report.exchange", "report.generate", message);
 
-    ReportJob job = reportJobRepository.findById(jobId).orElseThrow();
-    assertThat(job.getErrorMessage()).isNotNull();
+    await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
+      GenerationResultMessage result = (GenerationResultMessage) rabbitTemplate.receiveAndConvert(
+          "report.result.queue", 5000);
+      assertThat(result).isNotNull();
+      assertThat(result.generationRequestId()).isEqualTo(2L);
+      assertThat(result.status()).isEqualTo("FAILED");
+      assertThat(result.failureReason()).isNotNull();
+    });
   }
 }

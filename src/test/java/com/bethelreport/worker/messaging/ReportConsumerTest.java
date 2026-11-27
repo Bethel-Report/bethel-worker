@@ -6,7 +6,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
 import com.bethelreport.worker.service.ReportGenerationService;
-import java.util.UUID;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,22 +21,21 @@ class ReportConsumerTest {
   @InjectMocks private ReportConsumer reportConsumer;
 
   @Test
-  void shouldProcessReportJobSuccessfully() {
-    UUID jobId = UUID.randomUUID();
-    ReportJobMessage message = new ReportJobMessage(jobId);
+  void shouldProcessGenerationJobSuccessfully() {
+    GenerationJobMessage message = new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF",
+        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30));
 
     reportConsumer.consume(message);
 
-    verify(reportGenerationService).process(jobId);
+    verify(reportGenerationService).process(message);
   }
 
   @Test
   void shouldPropagateExceptionOnFailure() {
-    UUID jobId = UUID.randomUUID();
-    ReportJobMessage message = new ReportJobMessage(jobId);
-    doThrow(new IllegalArgumentException("Job não encontrado"))
-        .when(reportGenerationService)
-        .process(any());
+    GenerationJobMessage message = new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF",
+        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30));
+    doThrow(new IllegalArgumentException("Erro de processamento"))
+        .when(reportGenerationService).process(any());
 
     assertThatThrownBy(() -> reportConsumer.consume(message))
         .isInstanceOf(IllegalArgumentException.class);
