@@ -24,15 +24,27 @@ public class ReportDataService {
     this.jdbcClient = jdbcClient;
   }
 
-  public ReportData consolidate(Long bethelId, LocalDate periodStart, LocalDate periodEnd) {
+  public ReportData consolidate(
+      Long bethelId, String type, LocalDate periodStart, LocalDate periodEnd) {
     log.info(
-        "Consolidando dados para bethel {} no período {} a {}", bethelId, periodStart, periodEnd);
+        "Consolidando dados para bethel {} - tipo: {}, período {} a {}",
+        bethelId,
+        type,
+        periodStart,
+        periodEnd);
 
     BethelInfo bethel = fetchBethelInfo(bethelId);
     PeriodInfo period = new PeriodInfo(periodStart, periodEnd);
-    List<MemberInfo> members = fetchMembers(bethelId);
-    List<FinancialEntry> financialEntries = fetchFinancialEntries(bethelId, periodStart, periodEnd);
-    List<FormAnswer> answers = fetchFormAnswers(bethelId);
+
+    List<FormAnswer> answers =
+        "MEMBROS".equals(type) ? List.of() : fetchFormAnswers(bethelId, periodStart, periodEnd);
+
+    List<MemberInfo> members = "FINANCEIRO".equals(type) ? List.of() : fetchMembers(bethelId);
+
+    List<FinancialEntry> financialEntries =
+        "MEMBROS".equals(type)
+            ? List.of()
+            : fetchFinancialEntries(bethelId, periodStart, periodEnd);
 
     return new ReportData(bethel, period, answers, members, financialEntries);
   }
@@ -80,7 +92,8 @@ public class ReportDataService {
         .list();
   }
 
-  private List<FormAnswer> fetchFormAnswers(Long bethelId) {
+  private List<FormAnswer> fetchFormAnswers(
+      Long bethelId, LocalDate periodStart, LocalDate periodEnd) {
     return jdbcClient
         .sql(
             """
@@ -89,9 +102,15 @@ public class ReportDataService {
             FROM reports r
             JOIN report_answers ra ON r.id = ra.report_id
             JOIN form_fields ff ON ra.field_id = ff.id
+            JOIN forms f ON r.form_id = f.id
             WHERE r.bethel_id = :bethelId
+              AND r.status = 'SUBMITTED'
+              AND f.reference_year BETWEEN EXTRACT(YEAR FROM CAST(:periodStart AS DATE))
+                                       AND EXTRACT(YEAR FROM CAST(:periodEnd AS DATE))
             ORDER BY ff.display_order""")
         .param(PARAM_BETHEL_ID, bethelId)
+        .param("periodStart", periodStart)
+        .param("periodEnd", periodEnd)
         .query(FormAnswer.class)
         .list();
   }

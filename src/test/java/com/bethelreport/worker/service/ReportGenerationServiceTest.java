@@ -1,8 +1,10 @@
 package com.bethelreport.worker.service;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 @ExtendWith(MockitoExtension.class)
 class ReportGenerationServiceTest {
@@ -52,7 +55,8 @@ class ReportGenerationServiceTest {
   void shouldProcessPdfReportSuccessfully() {
     GenerationJobMessage message =
         new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END);
-    when(reportDataService.consolidate(10L, PERIOD_START, PERIOD_END)).thenReturn(reportData);
+    when(reportDataService.consolidate(10L, "FINANCEIRO", PERIOD_START, PERIOD_END))
+        .thenReturn(reportData);
     when(pdfReportGenerator.generate(reportData)).thenReturn(new byte[] {1, 2, 3});
 
     reportGenerationService.process(message);
@@ -67,7 +71,8 @@ class ReportGenerationServiceTest {
   void shouldProcessExcelReportSuccessfully() {
     GenerationJobMessage message =
         new GenerationJobMessage(1L, 10L, "FINANCEIRO", "XLSX", PERIOD_START, PERIOD_END);
-    when(reportDataService.consolidate(10L, PERIOD_START, PERIOD_END)).thenReturn(reportData);
+    when(reportDataService.consolidate(10L, "FINANCEIRO", PERIOD_START, PERIOD_END))
+        .thenReturn(reportData);
     when(excelReportGenerator.generate(reportData)).thenReturn(new byte[] {1, 2, 3});
 
     reportGenerationService.process(message);
@@ -82,16 +87,45 @@ class ReportGenerationServiceTest {
   }
 
   @Test
-  void shouldPublishErrorOnFailure() {
+  void shouldPublishErrorOnPermanentFailure() {
     GenerationJobMessage message =
         new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END);
-    when(reportDataService.consolidate(any(), any(), any()))
-        .thenThrow(new RuntimeException("Erro de consulta"));
+    when(reportDataService.consolidate(any(), any(), any(), any()))
+        .thenThrow(new RuntimeException("Erro permanente"));
 
     reportGenerationService.process(message);
 
     verify(storageService, never()).upload(anyString(), any(byte[].class), anyString());
     verify(resultPublisher)
-        .publish(new GenerationResultMessage(1L, "FAILED", null, "Erro de consulta"));
+        .publish(new GenerationResultMessage(1L, "FAILED", null, "Erro permanente"));
+  }
+
+  @Test
+  void shouldPropagateTransientDatabaseError() {
+    GenerationJobMessage message =
+        new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END);
+    when(reportDataService.consolidate(any(), any(), any(), any()))
+        .thenThrow(new DataAccessResourceFailureException("Connection refused"));
+
+    assertThatThrownBy(() -> reportGenerationService.process(message))
+        .isInstanceOf(ReportGenerationService.TransientProcessingException.class);
+
+    verify(resultPublisher, never()).publish(any());
+  }
+
+  @Test
+  void shouldPropagateTransientStorageError() {
+    GenerationJobMessage message =
+        new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END);
+    when(reportDataService.consolidate(any(), any(), any(), any())).thenReturn(reportData);
+    when(pdfReportGenerator.generate(reportData)).thenReturn(new byte[] {1, 2, 3});
+    doThrow(new IllegalStateException("MinIO error"))
+        .when(storageService)
+        .upload(anyString(), any(byte[].class), anyString());
+
+    assertThatThrownBy(() -> reportGenerationService.process(message))
+        .isInstanceOf(ReportGenerationService.TransientProcessingException.class);
+
+    verify(resultPublisher, never()).publish(any());
   }
 }

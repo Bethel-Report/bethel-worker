@@ -175,7 +175,7 @@ class ReportConsumerIntegrationTest {
 
   @Test
   void shouldPublishErrorOnProcessingFailure() {
-    doThrow(new IllegalStateException("MinIO error"))
+    doThrow(new RuntimeException("Erro permanente de geração"))
         .when(storageService)
         .upload(anyString(), any(byte[].class), anyString());
 

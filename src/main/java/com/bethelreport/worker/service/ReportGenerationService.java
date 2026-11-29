@@ -5,11 +5,11 @@ import com.bethelreport.worker.messaging.GenerationJobMessage;
 import com.bethelreport.worker.messaging.GenerationResultMessage;
 import com.bethelreport.worker.messaging.GenerationResultPublisher;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
-@SuppressWarnings("PMD.AvoidCatchingGenericException")
 public class ReportGenerationService {
 
   private final ReportDataService reportDataService;
@@ -31,6 +31,7 @@ public class ReportGenerationService {
     this.resultPublisher = resultPublisher;
   }
 
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
   public void process(GenerationJobMessage message) {
     Long requestId = message.generationRequestId();
     log.info(
@@ -42,7 +43,7 @@ public class ReportGenerationService {
     try {
       ReportData data =
           reportDataService.consolidate(
-              message.bethelId(), message.periodStart(), message.periodEnd());
+              message.bethelId(), message.type(), message.periodStart(), message.periodEnd());
 
       byte[] content;
       String extension;
@@ -63,10 +64,19 @@ public class ReportGenerationService {
 
       log.info("Solicitação {} concluída. Arquivo: {}", requestId, fileKey);
       resultPublisher.publish(new GenerationResultMessage(requestId, "COMPLETED", fileKey, null));
+    } catch (DataAccessException | IllegalStateException ex) {
+      log.warn("Erro transitório ao processar solicitação {}. Será retentado.", requestId, ex);
+      throw new TransientProcessingException(ex);
     } catch (Exception ex) {
-      log.error("Erro ao processar solicitação {}: {}", requestId, ex.getMessage(), ex);
+      log.error("Erro permanente ao processar solicitação {}: {}", requestId, ex.getMessage(), ex);
       resultPublisher.publish(
           new GenerationResultMessage(requestId, "FAILED", null, ex.getMessage()));
+    }
+  }
+
+  public static class TransientProcessingException extends RuntimeException {
+    public TransientProcessingException(Throwable cause) {
+      super(cause);
     }
   }
 }
