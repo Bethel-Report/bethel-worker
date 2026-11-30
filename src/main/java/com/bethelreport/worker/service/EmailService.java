@@ -5,6 +5,7 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -22,6 +23,10 @@ public class EmailService {
   }
 
   public void send(EmailMessage message) {
+    send(message, null, null, null);
+  }
+
+  public void send(EmailMessage message, byte[] attachment, String filename, String contentType) {
     try {
       MimeMessage mimeMessage = mailSender.createMimeMessage();
       MimeMessageHelper helper =
@@ -37,6 +42,9 @@ public class EmailService {
         helper.setText(html, true);
       } else {
         helper.setText(text, false);
+      }
+      if (attachment != null) {
+        helper.addAttachment(filename, new ByteArrayResource(attachment), contentType);
       }
       mailSender.send(mimeMessage);
     } catch (MessagingException ex) {

@@ -8,4 +8,5 @@ public record GenerationJobMessage(
     String type,
     String format,
     LocalDate periodStart,
-    LocalDate periodEnd) {}
+    LocalDate periodEnd,
+    String recipientEmail) {}

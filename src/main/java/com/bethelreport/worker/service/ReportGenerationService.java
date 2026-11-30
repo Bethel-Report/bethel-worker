@@ -1,6 +1,7 @@
 package com.bethelreport.worker.service;
 
 import com.bethelreport.worker.dto.ReportData;
+import com.bethelreport.worker.messaging.EmailMessage;
 import com.bethelreport.worker.messaging.GenerationJobMessage;
 import com.bethelreport.worker.messaging.GenerationResultMessage;
 import com.bethelreport.worker.messaging.GenerationResultPublisher;
@@ -15,19 +16,19 @@ public class ReportGenerationService {
   private final ReportDataService reportDataService;
   private final PdfReportGenerator pdfReportGenerator;
   private final ExcelReportGenerator excelReportGenerator;
-  private final StorageService storageService;
+  private final EmailService emailService;
   private final GenerationResultPublisher resultPublisher;
 
   public ReportGenerationService(
       ReportDataService reportDataService,
       PdfReportGenerator pdfReportGenerator,
       ExcelReportGenerator excelReportGenerator,
-      StorageService storageService,
+      EmailService emailService,
       GenerationResultPublisher resultPublisher) {
     this.reportDataService = reportDataService;
     this.pdfReportGenerator = pdfReportGenerator;
     this.excelReportGenerator = excelReportGenerator;
-    this.storageService = storageService;
+    this.emailService = emailService;
     this.resultPublisher = resultPublisher;
   }
 
@@ -40,16 +41,15 @@ public class ReportGenerationService {
         requestId,
         message.type(),
         message.format());
-    resultPublisher.publish(new GenerationResultMessage(requestId, "PROCESSING", null, null));
+    resultPublisher.publish(new GenerationResultMessage(requestId, "PROCESSING", null));
     try {
-      generateAndStore(message);
+      generateAndEmail(message);
     } catch (DataAccessException | IllegalStateException ex) {
       log.warn("Erro transitório ao processar solicitação {}. Será retentado.", requestId, ex);
       throw new TransientProcessingException(ex);
     } catch (Exception ex) {
       log.error("Erro permanente ao processar solicitação {}: {}", requestId, ex.getMessage(), ex);
-      resultPublisher.publish(
-          new GenerationResultMessage(requestId, "FAILED", null, ex.getMessage()));
+      resultPublisher.publish(new GenerationResultMessage(requestId, "FAILED", ex.getMessage()));
     }
   }
 
@@ -58,6 +58,7 @@ public class ReportGenerationService {
     validateBethel(message);
     validateSelection(message);
     validatePeriod(message);
+    validateRecipient(message);
   }
 
   private void validateRequestIdentity(GenerationJobMessage message) {
@@ -87,6 +88,12 @@ public class ReportGenerationService {
     }
   }
 
+  private void validateRecipient(GenerationJobMessage message) {
+    if (message.recipientEmail() == null || message.recipientEmail().isBlank()) {
+      throw new IllegalArgumentException("Email do solicitante obrigatório.");
+    }
+  }
+
   private boolean isSupportedType(String type) {
     return "FINANCEIRO".equals(type) || "MEMBROS".equals(type) || "FORMULARIOS".equals(type);
   }
@@ -95,16 +102,30 @@ public class ReportGenerationService {
     return "PDF".equals(format) || "XLSX".equals(format);
   }
 
-  private void generateAndStore(GenerationJobMessage message) {
+  private void generateAndEmail(GenerationJobMessage message) {
     ReportData data =
         reportDataService.consolidate(
             message.bethelId(), message.type(), message.periodStart(), message.periodEnd());
     GeneratedFile file = generateFile(data, message.format());
-    String fileKey = "reports/" + message.generationRequestId() + "/relatorio." + file.extension();
-    storageService.upload(fileKey, file.content(), file.contentType());
-    log.info("Solicitação {} concluída. Arquivo: {}", message.generationRequestId(), fileKey);
+    String filename = "relatorio-" + message.generationRequestId() + "." + file.extension();
+    String subject = "Relatório " + message.type() + " - Bethel " + message.bethelId();
+    String body =
+        "Segue em anexo o relatório solicitado para o período de "
+            + message.periodStart()
+            + " a "
+            + message.periodEnd()
+            + ".";
+    emailService.send(
+        new EmailMessage(message.recipientEmail(), subject, body, null),
+        file.content(),
+        filename,
+        file.contentType());
+    log.info(
+        "Solicitação {} enviada por email para {}",
+        message.generationRequestId(),
+        message.recipientEmail());
     resultPublisher.publish(
-        new GenerationResultMessage(message.generationRequestId(), "COMPLETED", fileKey, null));
+        new GenerationResultMessage(message.generationRequestId(), "COMPLETED", null));
   }
 
   private GeneratedFile generateFile(ReportData data, String format) {
