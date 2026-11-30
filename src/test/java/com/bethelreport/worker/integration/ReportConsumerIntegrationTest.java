@@ -11,6 +11,7 @@ import com.bethelreport.worker.messaging.EmailMessage;
 import com.bethelreport.worker.messaging.GenerationJobMessage;
 import com.bethelreport.worker.messaging.GenerationResultMessage;
 import com.bethelreport.worker.service.EmailService;
+import com.bethelreport.worker.service.StorageService;
 import java.time.Duration;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 class ReportConsumerIntegrationTest {
 
   @MockitoBean private EmailService emailService;
+  @MockitoBean private StorageService storageService;
 
   @Autowired private RabbitTemplate rabbitTemplate;
 
@@ -177,6 +179,7 @@ class ReportConsumerIntegrationTest {
 
     GenerationResultMessage result = receiveResult("COMPLETED");
     assertThat(result.generationRequestId()).isEqualTo(1L);
+    assertThat(result.storageKey()).isEqualTo("reports/" + bethelId + "/1/relatorio-1.pdf");
     verify(emailService)
         .send(
             org.mockito.ArgumentMatchers.argThat(

@@ -31,6 +31,7 @@ class ReportGenerationServiceTest {
   @Mock private PdfReportGenerator pdfReportGenerator;
   @Mock private ExcelReportGenerator excelReportGenerator;
   @Mock private EmailService emailService;
+  @Mock private StorageService storageService;
   @Mock private GenerationResultPublisher resultPublisher;
 
   @InjectMocks private ReportGenerationService reportGenerationService;
@@ -67,7 +68,11 @@ class ReportGenerationServiceTest {
             any(byte[].class),
             eq("relatorio-1.pdf"),
             eq("application/pdf"));
-    verify(resultPublisher).publish(new GenerationResultMessage(1L, "COMPLETED", null));
+    verify(storageService)
+        .upload("reports/10/1/relatorio-1.pdf", new byte[] {1, 2, 3}, "application/pdf");
+    verify(resultPublisher)
+        .publish(
+            new GenerationResultMessage(1L, "COMPLETED", "reports/10/1/relatorio-1.pdf", null));
   }
 
   @Test
@@ -87,7 +92,14 @@ class ReportGenerationServiceTest {
             any(byte[].class),
             eq("relatorio-1.xlsx"),
             eq("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
-    verify(resultPublisher).publish(new GenerationResultMessage(1L, "COMPLETED", null));
+    verify(storageService)
+        .upload(
+            "reports/10/1/relatorio-1.xlsx",
+            new byte[] {1, 2, 3},
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    verify(resultPublisher)
+        .publish(
+            new GenerationResultMessage(1L, "COMPLETED", "reports/10/1/relatorio-1.xlsx", null));
   }
 
   @Test

@@ -17,6 +17,7 @@ public class ReportGenerationService {
   private final PdfReportGenerator pdfReportGenerator;
   private final ExcelReportGenerator excelReportGenerator;
   private final EmailService emailService;
+  private final StorageService storageService;
   private final GenerationResultPublisher resultPublisher;
 
   public ReportGenerationService(
@@ -24,11 +25,13 @@ public class ReportGenerationService {
       PdfReportGenerator pdfReportGenerator,
       ExcelReportGenerator excelReportGenerator,
       EmailService emailService,
+      StorageService storageService,
       GenerationResultPublisher resultPublisher) {
     this.reportDataService = reportDataService;
     this.pdfReportGenerator = pdfReportGenerator;
     this.excelReportGenerator = excelReportGenerator;
     this.emailService = emailService;
+    this.storageService = storageService;
     this.resultPublisher = resultPublisher;
   }
 
@@ -108,6 +111,9 @@ public class ReportGenerationService {
             message.bethelId(), message.type(), message.periodStart(), message.periodEnd());
     GeneratedFile file = generateFile(data, message.format());
     String filename = "relatorio-" + message.generationRequestId() + "." + file.extension();
+    String storageKey =
+        "reports/" + message.bethelId() + "/" + message.generationRequestId() + "/" + filename;
+    storageService.upload(storageKey, file.content(), file.contentType());
     String subject = "Relatório " + message.type() + " - Bethel " + message.bethelId();
     String body =
         "Segue em anexo o relatório solicitado para o período de "
@@ -125,7 +131,7 @@ public class ReportGenerationService {
         message.generationRequestId(),
         message.recipientEmail());
     resultPublisher.publish(
-        new GenerationResultMessage(message.generationRequestId(), "COMPLETED", null));
+        new GenerationResultMessage(message.generationRequestId(), "COMPLETED", storageKey, null));
   }
 
   private GeneratedFile generateFile(ReportData data, String format) {
