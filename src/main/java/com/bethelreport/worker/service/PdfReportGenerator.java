@@ -44,7 +44,7 @@ public class PdfReportGenerator {
       new Font(Font.HELVETICA, 11, Font.BOLD, Color.WHITE);
 
   public byte[] generate(ReportData data) {
-    log.info("Gerando relatório PDF para bethel: {}", data.bethel().name());
+    log.info("Gerando relatório no formato solicitado");
     try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       Document document = new Document(PageSize.A4);
       PdfWriter.getInstance(document, out);
@@ -65,16 +65,20 @@ public class PdfReportGenerator {
 
   private void addTitle(Document document, ReportData data) throws DocumentException {
     BethelInfo bethel = data.bethel();
-    Paragraph title =
-        new Paragraph("Relatório - Bethel Nº " + bethel.number() + " " + bethel.name(), TITLE_FONT);
+    String titleText =
+        bethel == null
+            ? "Relatório Financeiro"
+            : "Relatório - Bethel Nº " + bethel.number() + " " + bethel.name();
+    Paragraph title = new Paragraph(titleText, TITLE_FONT);
     title.setAlignment(Element.ALIGN_CENTER);
     title.setSpacingAfter(10);
     document.add(title);
-
-    Paragraph location = new Paragraph(bethel.city(), NORMAL_FONT);
-    location.setAlignment(Element.ALIGN_CENTER);
-    location.setSpacingAfter(20);
-    document.add(location);
+    if (bethel != null) {
+      Paragraph location = new Paragraph(bethel.city(), NORMAL_FONT);
+      location.setAlignment(Element.ALIGN_CENTER);
+      location.setSpacingAfter(20);
+      document.add(location);
+    }
   }
 
   private void addPeriodSection(Document document, PeriodInfo period) throws DocumentException {

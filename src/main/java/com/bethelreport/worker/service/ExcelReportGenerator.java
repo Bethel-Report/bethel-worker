@@ -28,14 +28,16 @@ public class ExcelReportGenerator {
   private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
   public byte[] generate(ReportData data) {
-    log.info("Gerando relatório Excel para bethel: {}", data.bethel().name());
+    log.info("Gerando relatório no formato solicitado");
     try (XSSFWorkbook workbook = new XSSFWorkbook();
         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       CellStyle headerStyle = createHeaderStyle(workbook);
 
       createInfoSheet(workbook, data, headerStyle);
-      createFormAnswersSheet(workbook, data.answers(), headerStyle);
-      createMembersSheet(workbook, data.members(), headerStyle);
+      if (data.bethel() != null) {
+        createFormAnswersSheet(workbook, data.answers(), headerStyle);
+        createMembersSheet(workbook, data.members(), headerStyle);
+      }
       createFinancialSheet(workbook, data.financialEntries(), headerStyle);
 
       workbook.write(out);
@@ -50,9 +52,12 @@ public class ExcelReportGenerator {
     BethelInfo bethel = data.bethel();
 
     int rowNum = 0;
-    createRow(sheet, rowNum++, headerStyle, "Bethel Nº " + bethel.number() + " - " + bethel.name());
-    createRow(sheet, rowNum++, null, "Cidade: " + bethel.city());
-    rowNum++;
+    if (bethel != null) {
+      createRow(
+          sheet, rowNum++, headerStyle, "Bethel Nº " + bethel.number() + " - " + bethel.name());
+      createRow(sheet, rowNum++, null, "Cidade: " + bethel.city());
+      rowNum++;
+    }
     PeriodInfo period = data.period();
     createRow(sheet, rowNum++, headerStyle, "Período");
     createRow(sheet, rowNum++, null, "Início: " + DATE_FMT.format(period.periodStart()));

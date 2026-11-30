@@ -33,37 +33,16 @@ public class ReportGenerationService {
 
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   public void process(GenerationJobMessage message) {
+    validateMessage(message);
     Long requestId = message.generationRequestId();
     log.info(
         "Processando solicitação {} - tipo: {}, formato: {}",
         requestId,
         message.type(),
         message.format());
-
+    resultPublisher.publish(new GenerationResultMessage(requestId, "PROCESSING", null, null));
     try {
-      ReportData data =
-          reportDataService.consolidate(
-              message.bethelId(), message.type(), message.periodStart(), message.periodEnd());
-
-      byte[] content;
-      String extension;
-      String contentType;
-
-      if ("XLSX".equals(message.format())) {
-        content = excelReportGenerator.generate(data);
-        extension = "xlsx";
-        contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-      } else {
-        content = pdfReportGenerator.generate(data);
-        extension = "pdf";
-        contentType = "application/pdf";
-      }
-
-      String fileKey = "reports/" + requestId + "/relatorio." + extension;
-      storageService.upload(fileKey, content, contentType);
-
-      log.info("Solicitação {} concluída. Arquivo: {}", requestId, fileKey);
-      resultPublisher.publish(new GenerationResultMessage(requestId, "COMPLETED", fileKey, null));
+      generateAndStore(message);
     } catch (DataAccessException | IllegalStateException ex) {
       log.warn("Erro transitório ao processar solicitação {}. Será retentado.", requestId, ex);
       throw new TransientProcessingException(ex);
@@ -73,6 +52,72 @@ public class ReportGenerationService {
           new GenerationResultMessage(requestId, "FAILED", null, ex.getMessage()));
     }
   }
+
+  private void validateMessage(GenerationJobMessage message) {
+    validateRequestIdentity(message);
+    validateBethel(message);
+    validateSelection(message);
+    validatePeriod(message);
+  }
+
+  private void validateRequestIdentity(GenerationJobMessage message) {
+    if (message == null || message.generationRequestId() == null) {
+      throw new IllegalArgumentException("Mensagem sem identificador de solicitação.");
+    }
+  }
+
+  private void validateBethel(GenerationJobMessage message) {
+    if (message.bethelId() == null) {
+      throw new IllegalArgumentException("Bethel obrigatório na solicitação.");
+    }
+  }
+
+  private void validateSelection(GenerationJobMessage message) {
+    if (!isSupportedType(message.type()) || !isSupportedFormat(message.format())) {
+      throw new IllegalArgumentException("Tipo ou formato de relatório inválido.");
+    }
+  }
+
+  private void validatePeriod(GenerationJobMessage message) {
+    if (message.periodStart() == null || message.periodEnd() == null) {
+      throw new IllegalArgumentException("Intervalo de datas obrigatório.");
+    }
+    if (message.periodStart().isAfter(message.periodEnd())) {
+      throw new IllegalArgumentException("Intervalo de datas inválido.");
+    }
+  }
+
+  private boolean isSupportedType(String type) {
+    return "FINANCEIRO".equals(type) || "MEMBROS".equals(type) || "FORMULARIOS".equals(type);
+  }
+
+  private boolean isSupportedFormat(String format) {
+    return "PDF".equals(format) || "XLSX".equals(format);
+  }
+
+  private void generateAndStore(GenerationJobMessage message) {
+    ReportData data =
+        reportDataService.consolidate(
+            message.bethelId(), message.type(), message.periodStart(), message.periodEnd());
+    GeneratedFile file = generateFile(data, message.format());
+    String fileKey = "reports/" + message.generationRequestId() + "/relatorio." + file.extension();
+    storageService.upload(fileKey, file.content(), file.contentType());
+    log.info("Solicitação {} concluída. Arquivo: {}", message.generationRequestId(), fileKey);
+    resultPublisher.publish(
+        new GenerationResultMessage(message.generationRequestId(), "COMPLETED", fileKey, null));
+  }
+
+  private GeneratedFile generateFile(ReportData data, String format) {
+    if ("XLSX".equals(format)) {
+      return new GeneratedFile(
+          excelReportGenerator.generate(data),
+          "xlsx",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    }
+    return new GeneratedFile(pdfReportGenerator.generate(data), "pdf", "application/pdf");
+  }
+
+  private record GeneratedFile(byte[] content, String extension, String contentType) {}
 
   public static class TransientProcessingException extends RuntimeException {
     public TransientProcessingException(Throwable cause) {

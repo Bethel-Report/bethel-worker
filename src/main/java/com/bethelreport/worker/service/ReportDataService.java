@@ -32,21 +32,46 @@ public class ReportDataService {
         type,
         periodStart,
         periodEnd);
+    validatePeriod(periodStart, periodEnd);
+    return switch (type) {
+      case "FINANCEIRO" -> consolidateFinancial(bethelId, periodStart, periodEnd);
+      case "MEMBROS" -> consolidateMembers(bethelId, periodStart, periodEnd);
+      case "FORMULARIOS" -> consolidateForms(bethelId, periodStart, periodEnd);
+      default -> throw new IllegalArgumentException("Tipo de relatório inválido: " + type);
+    };
+  }
 
-    BethelInfo bethel = fetchBethelInfo(bethelId);
-    PeriodInfo period = new PeriodInfo(periodStart, periodEnd);
+  private void validatePeriod(LocalDate periodStart, LocalDate periodEnd) {
+    if (periodStart == null || periodEnd == null || periodStart.isAfter(periodEnd)) {
+      throw new IllegalArgumentException("Intervalo de datas inválido.");
+    }
+  }
 
-    List<FormAnswer> answers =
-        "MEMBROS".equals(type) ? List.of() : fetchFormAnswers(bethelId, periodStart, periodEnd);
+  private ReportData consolidateFinancial(Long bethelId, LocalDate start, LocalDate end) {
+    return new ReportData(
+        null,
+        new PeriodInfo(start, end),
+        List.of(),
+        List.of(),
+        fetchFinancialEntries(bethelId, start, end));
+  }
 
-    List<MemberInfo> members = "FINANCEIRO".equals(type) ? List.of() : fetchMembers(bethelId);
+  private ReportData consolidateMembers(Long bethelId, LocalDate start, LocalDate end) {
+    return new ReportData(
+        fetchBethelInfo(bethelId),
+        new PeriodInfo(start, end),
+        List.of(),
+        fetchMembers(bethelId),
+        List.of());
+  }
 
-    List<FinancialEntry> financialEntries =
-        "MEMBROS".equals(type)
-            ? List.of()
-            : fetchFinancialEntries(bethelId, periodStart, periodEnd);
-
-    return new ReportData(bethel, period, answers, members, financialEntries);
+  private ReportData consolidateForms(Long bethelId, LocalDate start, LocalDate end) {
+    return new ReportData(
+        fetchBethelInfo(bethelId),
+        new PeriodInfo(start, end),
+        fetchFormAnswers(bethelId, start, end),
+        List.of(),
+        List.of());
   }
 
   private BethelInfo fetchBethelInfo(Long bethelId) {
@@ -105,8 +130,7 @@ public class ReportDataService {
             JOIN forms f ON r.form_id = f.id
             WHERE r.bethel_id = :bethelId
               AND r.status = 'SUBMITTED'
-              AND f.reference_year BETWEEN EXTRACT(YEAR FROM CAST(:periodStart AS DATE))
-                                       AND EXTRACT(YEAR FROM CAST(:periodEnd AS DATE))
+              AND CAST(r.submitted_at AS DATE) BETWEEN :periodStart AND :periodEnd
             ORDER BY ff.display_order""")
         .param(PARAM_BETHEL_ID, bethelId)
         .param("periodStart", periodStart)

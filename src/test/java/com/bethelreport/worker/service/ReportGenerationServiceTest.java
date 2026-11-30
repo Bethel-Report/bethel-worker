@@ -110,7 +110,7 @@ class ReportGenerationServiceTest {
     assertThatThrownBy(() -> reportGenerationService.process(message))
         .isInstanceOf(ReportGenerationService.TransientProcessingException.class);
 
-    verify(resultPublisher, never()).publish(any());
+    verify(resultPublisher).publish(new GenerationResultMessage(1L, "PROCESSING", null, null));
   }
 
   @Test
@@ -126,6 +126,6 @@ class ReportGenerationServiceTest {
     assertThatThrownBy(() -> reportGenerationService.process(message))
         .isInstanceOf(ReportGenerationService.TransientProcessingException.class);
 
-    verify(resultPublisher, never()).publish(any());
+    verify(resultPublisher).publish(new GenerationResultMessage(1L, "PROCESSING", null, null));
   }
 }
