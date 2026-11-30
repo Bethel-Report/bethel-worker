@@ -165,11 +165,11 @@ class ReportConsumerIntegrationTest {
         .untilAsserted(
             () -> verify(storageService).upload(anyString(), any(byte[].class), anyString()));
 
-    GenerationResultMessage result =
-        (GenerationResultMessage) rabbitTemplate.receiveAndConvert("report.result.queue", 5000);
-    assertThat(result).isNotNull();
+    GenerationResultMessage processing = receiveResult("PROCESSING");
+    assertThat(processing.generationRequestId()).isEqualTo(1L);
+
+    GenerationResultMessage result = receiveResult("COMPLETED");
     assertThat(result.generationRequestId()).isEqualTo(1L);
-    assertThat(result.status()).isEqualTo("COMPLETED");
     assertThat(result.storageKey()).contains("reports/1/relatorio.pdf");
   }
 
@@ -190,17 +190,28 @@ class ReportConsumerIntegrationTest {
 
     rabbitTemplate.convertAndSend("report.exchange", "report.generate", message);
 
+    GenerationResultMessage processing = receiveResult("PROCESSING");
+    assertThat(processing.generationRequestId()).isEqualTo(2L);
+
+    GenerationResultMessage result = receiveResult("FAILED");
+    assertThat(result.generationRequestId()).isEqualTo(2L);
+    assertThat(result.failureReason()).isNotNull();
+  }
+
+  private GenerationResultMessage receiveResult(String expectedStatus) {
+    java.util.concurrent.atomic.AtomicReference<GenerationResultMessage> resultRef =
+        new java.util.concurrent.atomic.AtomicReference<>();
     await()
         .atMost(Duration.ofSeconds(30))
         .untilAsserted(
             () -> {
               GenerationResultMessage result =
                   (GenerationResultMessage)
-                      rabbitTemplate.receiveAndConvert("report.result.queue", 5000);
+                      rabbitTemplate.receiveAndConvert("report.result.queue", 500);
               assertThat(result).isNotNull();
-              assertThat(result.generationRequestId()).isEqualTo(2L);
-              assertThat(result.status()).isEqualTo("FAILED");
-              assertThat(result.failureReason()).isNotNull();
+              assertThat(result.status()).isEqualTo(expectedStatus);
+              resultRef.set(result);
             });
+    return resultRef.get();
   }
 }
