@@ -3,14 +3,14 @@ package com.bethelreport.worker.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
 import com.bethelreport.worker.TestcontainersConfiguration;
+import com.bethelreport.worker.messaging.EmailMessage;
 import com.bethelreport.worker.messaging.GenerationJobMessage;
 import com.bethelreport.worker.messaging.GenerationResultMessage;
-import com.bethelreport.worker.service.StorageService;
+import com.bethelreport.worker.service.EmailService;
 import java.time.Duration;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +31,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
 class ReportConsumerIntegrationTest {
 
-  @MockitoBean private StorageService storageService;
+  @MockitoBean private EmailService emailService;
 
   @Autowired private RabbitTemplate rabbitTemplate;
 
@@ -156,28 +156,41 @@ class ReportConsumerIntegrationTest {
             "FINANCEIRO",
             "PDF",
             LocalDate.of(2026, 1, 1),
-            LocalDate.of(2026, 12, 31));
+            LocalDate.of(2026, 12, 31),
+            "teste@example.com");
 
     rabbitTemplate.convertAndSend("report.exchange", "report.generate", message);
 
     await()
         .atMost(Duration.ofSeconds(30))
         .untilAsserted(
-            () -> verify(storageService).upload(anyString(), any(byte[].class), anyString()));
+            () ->
+                verify(emailService)
+                    .send(
+                        any(EmailMessage.class),
+                        any(byte[].class),
+                        any(String.class),
+                        any(String.class)));
 
     GenerationResultMessage processing = receiveResult("PROCESSING");
     assertThat(processing.generationRequestId()).isEqualTo(1L);
 
     GenerationResultMessage result = receiveResult("COMPLETED");
     assertThat(result.generationRequestId()).isEqualTo(1L);
-    assertThat(result.storageKey()).contains("reports/1/relatorio.pdf");
+    verify(emailService)
+        .send(
+            org.mockito.ArgumentMatchers.argThat(
+                email -> email.recipientEmail().equals("teste@example.com")),
+            any(byte[].class),
+            org.mockito.ArgumentMatchers.eq("relatorio-1.pdf"),
+            org.mockito.ArgumentMatchers.eq("application/pdf"));
   }
 
   @Test
   void shouldPublishErrorOnProcessingFailure() {
     doThrow(new RuntimeException("Erro permanente de geração"))
-        .when(storageService)
-        .upload(anyString(), any(byte[].class), anyString());
+        .when(emailService)
+        .send(any(EmailMessage.class), any(byte[].class), any(String.class), any(String.class));
 
     GenerationJobMessage message =
         new GenerationJobMessage(
@@ -186,7 +199,8 @@ class ReportConsumerIntegrationTest {
             "FINANCEIRO",
             "PDF",
             LocalDate.of(2026, 1, 1),
-            LocalDate.of(2026, 12, 31));
+            LocalDate.of(2026, 12, 31),
+            "teste@example.com");
 
     rabbitTemplate.convertAndSend("report.exchange", "report.generate", message);
 

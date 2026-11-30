@@ -2,16 +2,15 @@ package com.bethelreport.worker.service;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.bethelreport.worker.dto.ReportData;
 import com.bethelreport.worker.dto.ReportData.BethelInfo;
 import com.bethelreport.worker.dto.ReportData.PeriodInfo;
+import com.bethelreport.worker.messaging.EmailMessage;
 import com.bethelreport.worker.messaging.GenerationJobMessage;
 import com.bethelreport.worker.messaging.GenerationResultMessage;
 import com.bethelreport.worker.messaging.GenerationResultPublisher;
@@ -31,7 +30,7 @@ class ReportGenerationServiceTest {
   @Mock private ReportDataService reportDataService;
   @Mock private PdfReportGenerator pdfReportGenerator;
   @Mock private ExcelReportGenerator excelReportGenerator;
-  @Mock private StorageService storageService;
+  @Mock private EmailService emailService;
   @Mock private GenerationResultPublisher resultPublisher;
 
   @InjectMocks private ReportGenerationService reportGenerationService;
@@ -54,78 +53,84 @@ class ReportGenerationServiceTest {
   @Test
   void shouldProcessPdfReportSuccessfully() {
     GenerationJobMessage message =
-        new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END);
+        new GenerationJobMessage(
+            1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END, "council@example.com");
     when(reportDataService.consolidate(10L, "FINANCEIRO", PERIOD_START, PERIOD_END))
         .thenReturn(reportData);
     when(pdfReportGenerator.generate(reportData)).thenReturn(new byte[] {1, 2, 3});
 
     reportGenerationService.process(message);
 
-    verify(storageService)
-        .upload(eq("reports/1/relatorio.pdf"), any(byte[].class), eq("application/pdf"));
-    verify(resultPublisher)
-        .publish(new GenerationResultMessage(1L, "COMPLETED", "reports/1/relatorio.pdf", null));
+    verify(emailService)
+        .send(
+            any(EmailMessage.class),
+            any(byte[].class),
+            eq("relatorio-1.pdf"),
+            eq("application/pdf"));
+    verify(resultPublisher).publish(new GenerationResultMessage(1L, "COMPLETED", null));
   }
 
   @Test
   void shouldProcessExcelReportSuccessfully() {
     GenerationJobMessage message =
-        new GenerationJobMessage(1L, 10L, "FINANCEIRO", "XLSX", PERIOD_START, PERIOD_END);
+        new GenerationJobMessage(
+            1L, 10L, "FINANCEIRO", "XLSX", PERIOD_START, PERIOD_END, "council@example.com");
     when(reportDataService.consolidate(10L, "FINANCEIRO", PERIOD_START, PERIOD_END))
         .thenReturn(reportData);
     when(excelReportGenerator.generate(reportData)).thenReturn(new byte[] {1, 2, 3});
 
     reportGenerationService.process(message);
 
-    verify(storageService)
-        .upload(
-            eq("reports/1/relatorio.xlsx"),
+    verify(emailService)
+        .send(
+            any(EmailMessage.class),
             any(byte[].class),
+            eq("relatorio-1.xlsx"),
             eq("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
-    verify(resultPublisher)
-        .publish(new GenerationResultMessage(1L, "COMPLETED", "reports/1/relatorio.xlsx", null));
+    verify(resultPublisher).publish(new GenerationResultMessage(1L, "COMPLETED", null));
   }
 
   @Test
   void shouldPublishErrorOnPermanentFailure() {
     GenerationJobMessage message =
-        new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END);
+        new GenerationJobMessage(
+            1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END, "council@example.com");
     when(reportDataService.consolidate(any(), any(), any(), any()))
         .thenThrow(new RuntimeException("Erro permanente"));
 
     reportGenerationService.process(message);
 
-    verify(storageService, never()).upload(anyString(), any(byte[].class), anyString());
-    verify(resultPublisher)
-        .publish(new GenerationResultMessage(1L, "FAILED", null, "Erro permanente"));
+    verify(resultPublisher).publish(new GenerationResultMessage(1L, "FAILED", "Erro permanente"));
   }
 
   @Test
   void shouldPropagateTransientDatabaseError() {
     GenerationJobMessage message =
-        new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END);
+        new GenerationJobMessage(
+            1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END, "council@example.com");
     when(reportDataService.consolidate(any(), any(), any(), any()))
         .thenThrow(new DataAccessResourceFailureException("Connection refused"));
 
     assertThatThrownBy(() -> reportGenerationService.process(message))
         .isInstanceOf(ReportGenerationService.TransientProcessingException.class);
 
-    verify(resultPublisher).publish(new GenerationResultMessage(1L, "PROCESSING", null, null));
+    verify(resultPublisher).publish(new GenerationResultMessage(1L, "PROCESSING", null));
   }
 
   @Test
-  void shouldPropagateTransientStorageError() {
+  void shouldPropagateTransientMailError() {
     GenerationJobMessage message =
-        new GenerationJobMessage(1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END);
+        new GenerationJobMessage(
+            1L, 10L, "FINANCEIRO", "PDF", PERIOD_START, PERIOD_END, "council@example.com");
     when(reportDataService.consolidate(any(), any(), any(), any())).thenReturn(reportData);
     when(pdfReportGenerator.generate(reportData)).thenReturn(new byte[] {1, 2, 3});
-    doThrow(new IllegalStateException("MinIO error"))
-        .when(storageService)
-        .upload(anyString(), any(byte[].class), anyString());
+    doThrow(new IllegalStateException("Mail service error"))
+        .when(emailService)
+        .send(any(EmailMessage.class), any(byte[].class), any(String.class), any(String.class));
 
     assertThatThrownBy(() -> reportGenerationService.process(message))
         .isInstanceOf(ReportGenerationService.TransientProcessingException.class);
 
-    verify(resultPublisher).publish(new GenerationResultMessage(1L, "PROCESSING", null, null));
+    verify(resultPublisher).publish(new GenerationResultMessage(1L, "PROCESSING", null));
   }
 }

@@ -24,7 +24,13 @@ class ReportConsumerTest {
   void shouldProcessGenerationJobSuccessfully() {
     GenerationJobMessage message =
         new GenerationJobMessage(
-            1L, 10L, "FINANCEIRO", "PDF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30));
+            1L,
+            10L,
+            "FINANCEIRO",
+            "PDF",
+            LocalDate.of(2026, 1, 1),
+            LocalDate.of(2026, 6, 30),
+            "council@example.com");
 
     reportConsumer.consume(message);
 
@@ -35,7 +41,13 @@ class ReportConsumerTest {
   void shouldPropagateExceptionOnFailure() {
     GenerationJobMessage message =
         new GenerationJobMessage(
-            1L, 10L, "FINANCEIRO", "PDF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30));
+            1L,
+            10L,
+            "FINANCEIRO",
+            "PDF",
+            LocalDate.of(2026, 1, 1),
+            LocalDate.of(2026, 6, 30),
+            "council@example.com");
     doThrow(new IllegalArgumentException("Erro de processamento"))
         .when(reportGenerationService)
         .process(any());
