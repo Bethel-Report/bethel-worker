@@ -15,7 +15,7 @@ public class RabbitMqConfig {
     JacksonJsonMessageConverter converter = new JacksonJsonMessageConverter();
     DefaultJacksonJavaTypeMapper typeMapper = new DefaultJacksonJavaTypeMapper();
     typeMapper.setTypePrecedence(JacksonJavaTypeMapper.TypePrecedence.INFERRED);
-    typeMapper.setTrustedPackages("com.bethelreport.worker.messaging");
+    typeMapper.addTrustedPackages("com.bethelreport.worker.messaging");
     converter.setJavaTypeMapper(typeMapper);
     return converter;
   }

@@ -8,6 +8,7 @@ import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -19,6 +20,14 @@ public class TestcontainersConfiguration {
   RabbitMQContainer rabbitContainer() {
     return new RabbitMQContainer(DockerImageName.parse("rabbitmq:4.1-management-alpine"));
   }
+
+  @Bean
+  @ServiceConnection
+  PostgreSQLContainer<?> postgresContainer() {
+    return new PostgreSQLContainer<>(DockerImageName.parse("postgres:16-alpine"));
+  }
+
+  // Email queue topology
 
   @Bean
   DirectExchange dlxExchange() {
@@ -51,5 +60,47 @@ public class TestcontainersConfiguration {
   @Bean
   Binding emailBinding(Queue emailQueue, DirectExchange emailExchange) {
     return BindingBuilder.bind(emailQueue).to(emailExchange).with("email.send");
+  }
+
+  // Report queue topology
+
+  @Bean
+  DirectExchange reportExchange() {
+    return new DirectExchange("report.exchange");
+  }
+
+  @Bean
+  Queue reportQueue() {
+    return QueueBuilder.durable("report.queue")
+        .deadLetterExchange("dlx.exchange")
+        .deadLetterRoutingKey("report.generate")
+        .build();
+  }
+
+  @Bean
+  Queue reportDlq() {
+    return QueueBuilder.durable("report.dlq").build();
+  }
+
+  @Bean
+  Binding reportBinding(Queue reportQueue, DirectExchange reportExchange) {
+    return BindingBuilder.bind(reportQueue).to(reportExchange).with("report.generate");
+  }
+
+  @Bean
+  Binding reportDlqBinding(Queue reportDlq, DirectExchange dlxExchange) {
+    return BindingBuilder.bind(reportDlq).to(dlxExchange).with("report.generate");
+  }
+
+  // Report result queue topology
+
+  @Bean
+  Queue reportResultQueue() {
+    return QueueBuilder.durable("report.result.queue").build();
+  }
+
+  @Bean
+  Binding reportResultBinding(Queue reportResultQueue, DirectExchange reportExchange) {
+    return BindingBuilder.bind(reportResultQueue).to(reportExchange).with("report.result");
   }
 }

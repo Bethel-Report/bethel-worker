@@ -75,6 +75,21 @@ class EmailServiceTest {
     assertThat(flatten(mimeMessage.getContent())).contains("Plain content");
   }
 
+  @Test
+  void sendsReportAsNamedAttachment() throws IOException, MessagingException {
+    emailService.send(
+        new EmailMessage(RECIPIENT, SUBJECT, "Report attached", null),
+        new byte[] {1, 2, 3},
+        "report.pdf",
+        "application/pdf");
+
+    mimeMessage.saveChanges();
+    jakarta.mail.Multipart multipart = (jakarta.mail.Multipart) mimeMessage.getContent();
+    assertThat(multipart.getCount()).isEqualTo(2);
+    assertThat(multipart.getBodyPart(1).getFileName()).isEqualTo("report.pdf");
+    assertThat(multipart.getBodyPart(1).getContentType()).contains("application/pdf");
+  }
+
   private String flatten(Object content) throws IOException, MessagingException {
     if (content instanceof jakarta.mail.Multipart multipart) {
       StringBuilder result = new StringBuilder();
