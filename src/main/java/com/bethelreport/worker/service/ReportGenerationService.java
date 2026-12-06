@@ -36,7 +36,7 @@ public class ReportGenerationService {
   }
 
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
-  public void process(GenerationJobMessage message) {
+  public boolean process(GenerationJobMessage message) {
     validateMessage(message);
     Long requestId = message.generationRequestId();
     log.info(
@@ -47,12 +47,14 @@ public class ReportGenerationService {
     resultPublisher.publish(new GenerationResultMessage(requestId, "PROCESSING", null));
     try {
       generateAndEmail(message);
+      return true;
     } catch (DataAccessException | IllegalStateException ex) {
       log.warn("Erro transitório ao processar solicitação {}. Será retentado.", requestId, ex);
       throw new TransientProcessingException(ex);
     } catch (Exception ex) {
       log.error("Erro permanente ao processar solicitação {}: {}", requestId, ex.getMessage(), ex);
       resultPublisher.publish(new GenerationResultMessage(requestId, "FAILED", ex.getMessage()));
+      return false;
     }
   }
 
@@ -126,10 +128,7 @@ public class ReportGenerationService {
         file.content(),
         filename,
         file.contentType());
-    log.info(
-        "Solicitação {} enviada por email para {}",
-        message.generationRequestId(),
-        message.recipientEmail());
+    log.info("Solicitação {} enviada por email", message.generationRequestId());
     resultPublisher.publish(
         new GenerationResultMessage(message.generationRequestId(), "COMPLETED", storageKey, null));
   }

@@ -1,5 +1,6 @@
 package com.bethelreport.worker.messaging;
 
+import com.bethelreport.worker.observability.WorkerJobTelemetry;
 import com.bethelreport.worker.service.ReportGenerationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -22,7 +23,6 @@ public class ReportConsumer {
         message.generationRequestId(),
         message.type(),
         message.format());
-    reportGenerationService.process(message);
-    log.info("Processamento da solicitação {} finalizado", message.generationRequestId());
+    WorkerJobTelemetry.record("report", () -> reportGenerationService.process(message));
   }
 }
