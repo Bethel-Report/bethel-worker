@@ -7,7 +7,14 @@ WORKDIR /app
 
 COPY pom.xml .
 
+COPY config ./config
+
 RUN mvn dependency:go-offline -B
+
+ARG OTEL_JAVA_AGENT_VERSION=2.21.0
+RUN mvn -B dependency:copy \
+    -Dartifact=io.opentelemetry.javaagent:opentelemetry-javaagent:${OTEL_JAVA_AGENT_VERSION} \
+    -DoutputDirectory=/otel -Dmdep.stripVersion=true
 
 COPY src ./src
 
@@ -22,7 +29,6 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 
 COPY --from=build /app/target/*.jar app.jar
-
-EXPOSE 8080
+COPY --from=build /otel/opentelemetry-javaagent.jar /opt/otel/opentelemetry-javaagent.jar
 
 ENTRYPOINT ["java", "-jar", "app.jar"]
